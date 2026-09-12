@@ -45,7 +45,12 @@ export class StillAppSetup extends StillAppMixin(Components) {
         (async () => await Assets.import({ path: 'app/components/dataviz/diagram/g6.js', type: 'js' }))()
     }
 
-    localEnv = () => this.setConfigFile('dev');
+    // `make dev` serves the UI through nginx on https://localhost:8443, where the
+    // API and the websocket are same-origin (/api and /pipeline). `st serve` keeps
+    // serving it over plain http, which still talks to the backend on :8000.
+    localEnv = () => this.setConfigFile(
+        window.location.protocol === 'https:' ? 'dev-https' : 'dev'
+    );
 
     loadBundle = () => this.setBundle('pt');
 

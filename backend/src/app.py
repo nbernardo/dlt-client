@@ -55,7 +55,13 @@ app.register_blueprint(user_management)
 app.register_blueprint(duckdb_bridge)
 add_app_custom_handlers(app)
 
-if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+# Hot reload runs the app as two processes, and DuckDB takes an exclusive lock on
+# backend/dbs/*.duckdb, so the second one cannot open it. Set USE_RELOADER=0 to
+# serve from a single process instead. Unset, the behaviour is unchanged.
+use_reloader = env('USE_RELOADER', '1') not in ('0', 'false', 'False')
+
+# With the reloader on, only the reloaded child process does the heavy startup.
+if os.environ.get("WERKZEUG_RUN_MAIN") == "true" or not use_reloader:
     app.register_blueprint(logs)
     call_scheduled_job(app)
     setup_logging(app)
@@ -71,4 +77,5 @@ SQLDatabase.secret_manager = SecretManager
 #    - https://docs.docker.com/engine/network/packet-filtering-firewalls/
 port=os.environ.get('PORT',8000)
 os.environ.setdefault('PORT', str(port))
-socketio.run(app, host="0.0.0.0", port=port, allow_unsafe_werkzeug=True)
+socketio.run(app, host="0.0.0.0", port=port, allow_unsafe_werkzeug=True,
+             use_reloader=use_reloader)
