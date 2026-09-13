@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compreender o e2e-Data</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<nav class="toc">
+  <div class="brand">e2e-Data</div>
+  <div class="brand-sub">Documentação</div>
+  <div class="docsel">
+    <a class="on" href="learn-pt.html">Compreender<span>o problema e as tecnologias</span></a>
+    <a href="pt.html">Arquitetura<span>como está construído</span></a>
+  </div>
+  <div class="lang"><a href="learn.html">EN</a><a class="on" href="learn-pt.html">PT</a></div>
+  <div class="grp">O problema</div>
+  <a href="#silos">Dados aos pedaços</a>
+  <a href="#pipeline">O que é uma pipeline</a>
+  <a href="#rot">Porque apodrecem</a>
+  <div class="grp">A abordagem</div>
+  <a href="#three">Três formas de a construir</a>
+  <a href="#journey">Como é usá-lo</a>
+  <a href="#staging">Porque os dados aterram duas vezes</a>
+  <div class="grp">As tecnologias</div>
+  <a href="#stack">Cada peça e a sua dor</a>
+  <a href="#catalog">Encontrar os dados</a>
+  <div class="grp">Juízo</div>
+  <a href="#value">O que ganha de facto</a>
+  <a href="#limits">Onde não encaixa</a>
+</nav>
+
+<main>
+
+<h1>Compreender o e2e-Data</h1>
+<p class="lede">Escrito para quem quer perceber <em>para que serve</em> este sistema — que problema
+ataca, porque é que esse problema é mais difícil do que parece, e o que cada peça de tecnologia lá
+dentro está realmente a fazer. Não se pressupõe conhecimento de engenharia de dados. Se procura os
+detalhes internos, veja a referência de <a href="pt.html">Arquitetura</a>.</p>
+
+<h2 id="silos">Dados aos pedaços</h2>
+
+<p class="q">"Quantos dos clientes que nos compraram no trimestre passado já tinham contactado o
+apoio ao cliente?"</p>
+
+<p>Uma pergunta razoável. Na maioria das organizações é também uma pergunta de dois dias, e a razão
+nada tem a ver com a pergunta ser difícil. Os registos de vendas vivem num sistema, os tickets de
+apoio noutro, e os dois nunca se encontraram. Ninguém consegue responder olhando para algum lado —
+alguém tem de <em>ir buscar</em>.</p>
+
+<figure>
+<svg viewBox="0 0 860 260" role="img" aria-label="Os dados da empresa vivem em sistemas separados — uma base de dados de vendas, uma ferramenta de apoio, folhas de cálculo e ficheiros em armazenamento na nuvem — e uma pessoa exporta manualmente de cada um para construir uma resposta única, um ciclo que tem de ser repetido sempre que a pergunta volta a ser feita.">
+  <defs>
+    <marker id="s1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+    <marker id="s2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9a5b2c"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" fill="currentColor">
+    <text x="16" y="20" font-size="12" font-weight="600" opacity="0.85">Onde a resposta vive</text>
+
+    <rect x="16" y="34" width="128" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="80" y="52" text-anchor="middle" font-size="11">Base de vendas</text>
+    <text x="80" y="66" text-anchor="middle" font-size="9.5" opacity="0.65">PostgreSQL</text>
+
+    <rect x="16" y="82" width="128" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="80" y="100" text-anchor="middle" font-size="11">Apoio ao cliente</text>
+    <text x="80" y="114" text-anchor="middle" font-size="9.5" opacity="0.65">API REST</text>
+
+    <rect x="16" y="130" width="128" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="80" y="148" text-anchor="middle" font-size="11">Mapas financeiros</text>
+    <text x="80" y="162" text-anchor="middle" font-size="9.5" opacity="0.65">Excel / CSV</text>
+
+    <rect x="16" y="178" width="128" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="80" y="196" text-anchor="middle" font-size="11">Registos de eventos</text>
+    <text x="80" y="210" text-anchor="middle" font-size="9.5" opacity="0.65">bucket S3</text>
+
+    <rect x="272" y="82" width="150" height="88" rx="8" fill="none" stroke="#9a5b2c" stroke-width="1.6"/>
+    <text x="347" y="106" text-anchor="middle" font-weight="600" fill="#9a5b2c">Uma pessoa</text>
+    <text x="347" y="124" text-anchor="middle" font-size="10" opacity="0.75">exporta um a um</text>
+    <text x="347" y="139" text-anchor="middle" font-size="10" opacity="0.75">cruza à mão</text>
+    <text x="347" y="154" text-anchor="middle" font-size="10" opacity="0.75">confere os números</text>
+
+    <line x1="148" y1="54" x2="266" y2="98" stroke="currentColor" stroke-width="1.2" marker-end="url(#s1)"/>
+    <line x1="148" y1="102" x2="266" y2="114" stroke="currentColor" stroke-width="1.2" marker-end="url(#s1)"/>
+    <line x1="148" y1="150" x2="266" y2="138" stroke="currentColor" stroke-width="1.2" marker-end="url(#s1)"/>
+    <line x1="148" y1="198" x2="266" y2="156" stroke="currentColor" stroke-width="1.2" marker-end="url(#s1)"/>
+
+    <rect x="500" y="98" width="140" height="56" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="570" y="122" text-anchor="middle" font-weight="600">Uma resposta</text>
+    <text x="570" y="138" text-anchor="middle" font-size="10" opacity="0.7">uma folha de cálculo</text>
+
+    <line x1="426" y1="126" x2="494" y2="126" stroke="currentColor" stroke-width="1.4" marker-end="url(#s1)"/>
+    <text x="460" y="118" text-anchor="middle" font-size="9.5" opacity="0.75">2 dias</text>
+
+    <path d="M570,158 L570,208 Q570,222 556,222 L361,222 Q347,222 347,208 L347,176"
+          stroke="#9a5b2c" stroke-width="1.6" fill="none" stroke-dasharray="5 3" marker-end="url(#s2)"/>
+    <text x="458" y="240" text-anchor="middle" font-size="11" fill="#9a5b2c" font-weight="600">e outra vez no mês seguinte, à mão, desde o início</text>
+
+    <text x="676" y="118" font-size="10.5" opacity="0.7">…já desatualizada</text>
+    <text x="676" y="134" font-size="10.5" opacity="0.7">quando fica</text>
+    <text x="676" y="150" font-size="10.5" opacity="0.7">pronta</text>
+  </g>
+</svg>
+<figcaption><b>Figura 1 — O ciclo manual.</b> O trabalho não é a análise; é o ir buscar e o cruzar.
+E como nada disto fica registado em lado nenhum, tudo tem de ser repetido da próxima vez que a
+mesma pergunta surgir.</figcaption>
+</figure>
+
+<p>O instinto é resolver isto de uma vez: escrever um script que traga tudo para um só sítio. O
+instinto está certo. O que se segue é a descoberta de que "um script que traz tudo para um só
+sítio" é uma disciplina inteira.</p>
+
+<h2 id="pipeline">O que é, de facto, uma pipeline de dados</h2>
+<p>Uma <strong>pipeline</strong> é a versão repetível e automatizada desse ir buscar. Tem três
+tarefas, tradicionalmente abreviadas por <strong>ETL</strong>:</p>
+
+<figure>
+<svg viewBox="0 0 860 250" role="img" aria-label="As três fases de uma pipeline: extrair lê do sistema de origem, transformar remodela os dados, e carregar escreve no armazém. Por baixo, cada fase tem a pergunta a que tem de responder repetidamente: o que mudou desde a última vez, que forma têm agora os dados, e o que acontece se correr duas vezes.">
+  <defs>
+    <marker id="p1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" fill="currentColor">
+    <rect x="30" y="30" width="140" height="66" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="100" y="56" text-anchor="middle" font-weight="600" font-size="14">Extrair</text>
+    <text x="100" y="76" text-anchor="middle" font-size="10.5" opacity="0.7">ler da origem</text>
+
+    <rect x="248" y="30" width="140" height="66" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="318" y="56" text-anchor="middle" font-weight="600" font-size="14">Transformar</text>
+    <text x="318" y="76" text-anchor="middle" font-size="10.5" opacity="0.7">limpar, cruzar, remodelar</text>
+
+    <rect x="466" y="30" width="140" height="66" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="536" y="56" text-anchor="middle" font-weight="600" font-size="14">Carregar</text>
+    <text x="536" y="76" text-anchor="middle" font-size="10.5" opacity="0.7">escrever no armazém</text>
+
+    <rect x="684" y="30" width="146" height="66" rx="8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <text x="757" y="56" text-anchor="middle" font-weight="600" font-size="12">Armazém</text>
+    <text x="757" y="76" text-anchor="middle" font-size="10" opacity="0.7">um sítio para perguntar</text>
+
+    <line x1="174" y1="63" x2="242" y2="63" stroke="currentColor" stroke-width="1.5" marker-end="url(#p1)"/>
+    <line x1="392" y1="63" x2="460" y2="63" stroke="currentColor" stroke-width="1.5" marker-end="url(#p1)"/>
+    <line x1="610" y1="63" x2="678" y2="63" stroke="currentColor" stroke-width="1.5" marker-end="url(#p1)"/>
+
+    <line x1="30" y1="126" x2="830" y2="126" stroke="currentColor" stroke-width="1" opacity="0.25"/>
+    <text x="30" y="150" font-size="11.5" font-weight="600" opacity="0.85">A pergunta a que cada fase tem de continuar a responder</text>
+
+    <text x="100" y="176" text-anchor="middle" font-size="10.5" font-weight="600">"O que mudou</text>
+    <text x="100" y="191" text-anchor="middle" font-size="10.5" font-weight="600">desde a última vez?"</text>
+    <text x="100" y="212" text-anchor="middle" font-size="9.5" opacity="0.7">reler tudo todas as noites</text>
+    <text x="100" y="225" text-anchor="middle" font-size="9.5" opacity="0.7">não escala</text>
+
+    <text x="318" y="176" text-anchor="middle" font-size="10.5" font-weight="600">"A forma dos</text>
+    <text x="318" y="191" text-anchor="middle" font-size="10.5" font-weight="600">dados mudou?"</text>
+    <text x="318" y="212" text-anchor="middle" font-size="9.5" opacity="0.7">alguém acrescenta uma coluna</text>
+    <text x="318" y="225" text-anchor="middle" font-size="9.5" opacity="0.7">a montante e não avisa</text>
+
+    <text x="536" y="176" text-anchor="middle" font-size="10.5" font-weight="600">"E se isto correr</text>
+    <text x="536" y="191" text-anchor="middle" font-size="10.5" font-weight="600">duas vezes?"</text>
+    <text x="536" y="212" text-anchor="middle" font-size="9.5" opacity="0.7">uma repetição não pode duplicar</text>
+    <text x="536" y="225" text-anchor="middle" font-size="9.5" opacity="0.7">as linhas já escritas</text>
+
+    <text x="757" y="176" text-anchor="middle" font-size="10.5" font-weight="600">"Posso confiar</text>
+    <text x="757" y="191" text-anchor="middle" font-size="10.5" font-weight="600">neste número?"</text>
+    <text x="757" y="212" text-anchor="middle" font-size="9.5" opacity="0.7">de onde veio, e</text>
+    <text x="757" y="225" text-anchor="middle" font-size="9.5" opacity="0.7">quando foi atualizado</text>
+  </g>
+</svg>
+<figcaption><b>Figura 2 — Três fases, quatro perguntas difíceis.</b> As fases são simples. As
+perguntas por baixo delas é que dão o trabalho, e nunca deixam de precisar de resposta.</figcaption>
+</figure>
+
+<h3>Três termos que vai encontrar sempre</h3>
+<ul>
+  <li><strong>Carga incremental.</strong> Ir buscar só o que mudou desde a última execução, em vez
+      de tudo. Precisa de um marcador fiável — uma data, um id sempre crescente — e de saber lidar
+      com linhas que foram <em>alteradas</em> em vez de acrescentadas.</li>
+  <li><strong>Idempotência.</strong> Correr o mesmo trabalho duas vezes deixa o mesmo resultado que
+      correr uma. Sem isso, uma repetição depois de uma falha de rede duplica silenciosamente os
+      valores de faturação.</li>
+  <li><strong>Evolução do esquema.</strong> A origem muda de forma — uma coluna nova, um campo
+      renomeado, um tipo que alarga. Uma pipeline ou se adapta, ou parte às 3 da manhã.</li>
+</ul>
+
+<h2 id="rot">Porque é que as pipelines apodrecem</h2>
+<p>A primeira versão funciona sempre. O problema é o segundo ano. As pipelines degradam-se por
+razões que pouco têm a ver com o código estar errado:</p>
+
+<div class="pain">
+  <div><div class="h">O que acontece</div><div class="h">Porque dói</div></div>
+  <div>
+    <div class="c"><b>Uma credencial expira</b> ou é rodada.</div>
+    <div class="c">A password estava num ficheiro de configuração, ou em cinco, e ninguém se lembra em quais.</div>
+  </div>
+  <div>
+    <div class="c"><b>A origem acrescenta uma coluna.</b></div>
+    <div class="c">O trabalho ou a ignora em silêncio — dados perdidos, ninguém dá por isso durante meses — ou rebenta.</div>
+  </div>
+  <div>
+    <div class="c"><b>O trabalho falha de noite.</b></div>
+    <div class="c">Sem alerta, sem log guardado. O dashboard mostra o número de ontem e parece bem.</div>
+  </div>
+  <div>
+    <div class="c"><b>O engenheiro que a escreveu sai.</b></div>
+    <div class="c">Mais ninguém a consegue ler. Passa a ser um sistema mantido por não lhe tocar.</div>
+  </div>
+  <div>
+    <div class="c"><b>Alguém pergunta de onde veio um número.</b></div>
+    <div class="c">Não há registo de que origem, que execução ou que transformação o produziu.</div>
+  </div>
+</div>
+
+<p>Repare que só um destes é um problema de programação. Os restantes são problemas de
+<strong>operação</strong>: segredos, observabilidade, agendamento, linhagem, e a simples questão de
+quem é capaz de manter aquilo. É essa a lacuna que uma plataforma deve fechar.</p>
+
+<h2 id="three">Três formas de a construir</h2>
+<p>Há grosso modo três respostas para "precisamos de uma pipeline", e o compromisso entre elas é a
+razão de existir deste produto.</p>
+
+<figure>
+<svg viewBox="0 0 860 300" role="img" aria-label="Comparação de três abordagens. Código escrito à mão é flexível e versionável mas exige um engenheiro. Uma ferramenta fechada de arrastar-e-largar é acessível mas produz uma caixa preta que não se lê nem se versiona. O e2e-Data pega no desenho e gera Python legível, ficando acessível como a segunda e inspecionável como a primeira.">
+  <defs>
+    <marker id="t1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+    <marker id="t2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9a5b2c"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" fill="currentColor">
+
+    <text x="16" y="20" font-weight="600" font-size="12">A · Escrever o código</text>
+    <rect x="16" y="32" width="96" height="44" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="64" y="52" text-anchor="middle" font-size="10.5">Engenheiro</text>
+    <text x="64" y="66" text-anchor="middle" font-size="9.5" opacity="0.65">obrigatório</text>
+    <rect x="156" y="32" width="96" height="44" rx="6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="204" y="52" text-anchor="middle" font-size="10.5">Ficheiro .py</text>
+    <text x="204" y="66" text-anchor="middle" font-size="9.5" opacity="0.65">em git</text>
+    <line x1="116" y1="54" x2="150" y2="54" stroke="currentColor" stroke-width="1.3" marker-end="url(#t1)"/>
+    <text x="16" y="96" font-size="10" opacity="0.75">✓ tudo é possível &#160; ✓ revisível, versionado</text>
+    <text x="16" y="111" font-size="10" fill="#9a5b2c">✗ só engenheiros &#160; ✗ cada projeto refaz agendamento, segredos, logs</text>
+
+    <line x1="16" y1="128" x2="844" y2="128" stroke="currentColor" stroke-width="1" opacity="0.2"/>
+
+    <text x="16" y="152" font-weight="600" font-size="12">B · Ferramenta fechada de arrastar-e-largar</text>
+    <rect x="16" y="164" width="96" height="44" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="64" y="184" text-anchor="middle" font-size="10.5">Qualquer um</text>
+    <text x="64" y="198" text-anchor="middle" font-size="9.5" opacity="0.65">desenha</text>
+    <rect x="156" y="164" width="112" height="44" rx="6" fill="none" stroke="currentColor"
+          stroke-width="1.4" stroke-dasharray="4 3"/>
+    <text x="212" y="184" text-anchor="middle" font-size="10.5">Config opaca</text>
+    <text x="212" y="198" text-anchor="middle" font-size="9.5" opacity="0.65">runtime do fornecedor</text>
+    <line x1="116" y1="186" x2="150" y2="186" stroke="currentColor" stroke-width="1.3" marker-end="url(#t1)"/>
+    <text x="16" y="228" font-size="10" opacity="0.75">✓ não precisa de engenheiro &#160; ✓ rápido de começar</text>
+    <text x="16" y="243" font-size="10" fill="#9a5b2c">✗ não se lê o que vai fazer &#160; ✗ não se compara &#160; ✗ não se sai</text>
+
+    <rect x="450" y="140" width="394" height="130" rx="9" fill="none" stroke="#9a5b2c" stroke-width="1.7"/>
+    <text x="466" y="164" font-weight="600" font-size="12" fill="#9a5b2c">C · e2e-Data — desenhar e obter código real</text>
+
+    <rect x="466" y="178" width="90" height="44" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="511" y="198" text-anchor="middle" font-size="10.5">Qualquer um</text>
+    <text x="511" y="212" text-anchor="middle" font-size="9.5" opacity="0.65">desenha</text>
+
+    <rect x="596" y="178" width="104" height="44" rx="6" fill="none" stroke="#9a5b2c" stroke-width="1.5"/>
+    <text x="648" y="198" text-anchor="middle" font-size="10.5" font-weight="600">.py gerado</text>
+    <text x="648" y="212" text-anchor="middle" font-size="9.5" opacity="0.7">legível, executável</text>
+
+    <rect x="740" y="178" width="90" height="44" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="785" y="198" text-anchor="middle" font-size="10.5">Corre</text>
+    <text x="785" y="212" text-anchor="middle" font-size="9.5" opacity="0.65">agendado</text>
+
+    <line x1="560" y1="200" x2="590" y2="200" stroke="#9a5b2c" stroke-width="1.4" marker-end="url(#t2)"/>
+    <line x1="704" y1="200" x2="734" y2="200" stroke="currentColor" stroke-width="1.3" marker-end="url(#t1)"/>
+
+    <text x="466" y="244" font-size="10" opacity="0.8">✓ não precisa de engenheiro para construir</text>
+    <text x="466" y="259" font-size="10" opacity="0.8">✓ um engenheiro pode abrir o ficheiro, lê-lo, e levá-lo consigo</text>
+  </g>
+</svg>
+<figcaption><b>Figura 3 — O compromisso, e a forma de o contornar.</b> As opções A e B trocam
+acessibilidade por transparência. Gerar código legível a partir do desenho é o que permite recusar
+essa troca: o desenho é a interface, o ficheiro Python é o artefacto.</figcaption>
+</figure>
+
+<div class="note">
+<p><strong>Porque é que isto importa comercialmente.</strong> O ficheiro gerado é Python vulgar a
+usar o <code>dlt</code>, uma biblioteca open-source. Se amanhã deixar de usar esta plataforma, as
+pipelines que construiu continuam a correr. É uma relação diferente da que se tem com uma
+ferramenta cujo resultado só o runtime dela consegue executar.</p>
+</div>
+
+<h2 id="journey">Como é usá-lo</h2>
+<p>Do lado do utilizador, construir uma pipeline são cinco decisões. Tudo o que a plataforma faz de
+técnico existe para não o obrigar a pensar nisso.</p>
+
+<ol class="steps">
+  <li><b>Ligar uma origem</b>
+      Apontar a uma base de dados, a uma API, a um bucket S3, ou carregar ficheiros. As credenciais
+      escrevem-se uma vez e vão diretas para um cofre de segredos — nunca são escritas na pipeline,
+      nem voltam a ser mostradas.</li>
+  <li><b>Escolher o que trazer</b>
+      Selecionar as tabelas, ou descrever a chamada à API. A plataforma inspeciona a origem e lê a
+      estrutura por si: nomes de colunas, tipos, chaves primárias.</li>
+  <li><b>Transformar, se for preciso</b>
+      Filtrar linhas, renomear ou mudar tipos de colunas, agregar, cruzar. Ou usar um nó de código
+      próprio, se o apontar-e-clicar não chegar — a saída de emergência faz parte do desenho.</li>
+  <li><b>Escolher um destino</b>
+      DuckDB para algo local e imediato, ou PostgreSQL, MySQL, SQL Server, Oracle, BigQuery,
+      Databricks quando o lugar é o armazém da empresa.</li>
+  <li><b>Agendar e ir embora</b>
+      Correr agora, ou todas as noites. O progresso aparece no ecrã enquanto corre; as falhas ficam
+      registadas, são repetidas com esperas crescentes, e podem enviar-lhe um email.</li>
+</ol>
+
+<p>Por trás destes cinco passos, a plataforma está a gerar um ficheiro Python, a ir buscar
+credenciais em tempo de execução, a controlar o que já carregou, a escrever numa área intermédia, a
+integrar no destino, a registar cada passo, e a atualizar um catálogo do que passou a existir. Nada
+disso aparece na interface, que é precisamente a ideia.</p>
+
+<h2 id="staging">Porque é que os dados aterram duas vezes</h2>
+<p>Vale a pena explicar uma decisão de desenho, porque parece trabalho a mais e não é: os dados são
+normalmente escritos <strong>duas vezes</strong> — primeiro numa área intermédia (<em>staging</em>),
+depois no destino real.</p>
+
+<figure>
+<svg viewBox="0 0 860 240" role="img" aria-label="Sem área intermédia, uma falha a meio da escrita deixa a tabela de destino meio atualizada e visível a quem a lê. Com área intermédia, os dados aterram primeiro num sítio temporário e são integrados no destino num único passo controlado, por isso quem lê nunca vê um estado parcial.">
+  <defs>
+    <marker id="u1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+    <marker id="u2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9a5b2c"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" fill="currentColor">
+    <text x="16" y="20" font-weight="600" font-size="12" fill="#9a5b2c">Escrever direto no destino</text>
+
+    <rect x="16" y="32" width="92" height="42" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="62" y="58" text-anchor="middle" font-size="10.5">Origem</text>
+
+    <rect x="196" y="32" width="120" height="42" rx="6" fill="none" stroke="#9a5b2c" stroke-width="1.5"/>
+    <text x="256" y="52" text-anchor="middle" font-size="10.5" font-weight="600">Destino</text>
+    <text x="256" y="66" text-anchor="middle" font-size="9.5" fill="#9a5b2c">meio escrito</text>
+
+    <rect x="404" y="32" width="120" height="42" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="464" y="52" text-anchor="middle" font-size="10.5">Um dashboard</text>
+    <text x="464" y="66" text-anchor="middle" font-size="9.5" opacity="0.7">lê à mesma</text>
+
+    <line x1="112" y1="53" x2="190" y2="53" stroke="currentColor" stroke-width="1.3" marker-end="url(#u1)"/>
+    <text x="151" y="46" text-anchor="middle" font-size="9" opacity="0.7">escreve</text>
+    <line x1="320" y1="53" x2="398" y2="53" stroke="currentColor" stroke-width="1.3" marker-end="url(#u1)"/>
+
+    <path d="M256,26 L256,14" stroke="#9a5b2c" stroke-width="1.6" marker-end="url(#u2)"/>
+    <text x="340" y="18" font-size="10.5" fill="#9a5b2c" font-weight="600">↯ falha a meio</text>
+    <text x="560" y="53" font-size="10.5" fill="#9a5b2c">Quem lê vê um número que não é</text>
+    <text x="560" y="68" font-size="10.5" fill="#9a5b2c">nem o de ontem nem o de hoje.</text>
+
+    <line x1="16" y1="100" x2="844" y2="100" stroke="currentColor" stroke-width="1" opacity="0.25"/>
+
+    <text x="16" y="126" font-weight="600" font-size="12">Aterrar primeiro numa área intermédia</text>
+
+    <rect x="16" y="140" width="92" height="42" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="62" y="166" text-anchor="middle" font-size="10.5">Origem</text>
+
+    <rect x="196" y="140" width="120" height="42" rx="6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="256" y="160" text-anchor="middle" font-size="10.5" font-weight="600">Staging</text>
+    <text x="256" y="174" text-anchor="middle" font-size="9.5" opacity="0.7">ninguém lê isto</text>
+
+    <rect x="404" y="140" width="120" height="42" rx="6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="464" y="160" text-anchor="middle" font-size="10.5" font-weight="600">Destino</text>
+    <text x="464" y="174" text-anchor="middle" font-size="9.5" opacity="0.7">completo, ou intacto</text>
+
+    <rect x="612" y="140" width="120" height="42" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="672" y="160" text-anchor="middle" font-size="10.5">Um dashboard</text>
+    <text x="672" y="174" text-anchor="middle" font-size="9.5" opacity="0.7">sempre coerente</text>
+
+    <line x1="112" y1="161" x2="190" y2="161" stroke="currentColor" stroke-width="1.3" marker-end="url(#u1)"/>
+    <text x="151" y="154" text-anchor="middle" font-size="9" opacity="0.7">escreve</text>
+    <line x1="320" y1="161" x2="398" y2="161" stroke="currentColor" stroke-width="1.4" marker-end="url(#u1)"/>
+    <text x="359" y="154" text-anchor="middle" font-size="9" opacity="0.8">integra</text>
+    <line x1="528" y1="161" x2="606" y2="161" stroke="currentColor" stroke-width="1.3" marker-end="url(#u1)"/>
+
+    <text x="16" y="212" font-size="10.5" opacity="0.78">Uma falha durante a primeira escrita deita fora a área intermédia e não muda nada. A integração é o único</text>
+    <text x="16" y="228" font-size="10.5" opacity="0.78">momento em que o destino muda, e ou fica completa ou não acontece — por isso ninguém vê um estado parcial.</text>
+  </g>
+</svg>
+<figcaption><b>Figura 4 — A área intermédia compra atomicidade.</b> Permite também que várias
+pipelines aterrem de forma independente e só depois sejam integradas no armazém por ordem
+controlada, em vez de competirem pelas mesmas tabelas.</figcaption>
+</figure>
+
+<h2 id="stack">Cada peça, e a dor que remove</h2>
+<p>Todas as tecnologias da stack estão lá porque algo específico dói sem elas.</p>
+
+<div class="tbl">
+<table>
+  <thead><tr><th>Tecnologia</th><th>O que é</th><th>O que doeria sem ela</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>dlt</strong></td>
+      <td>Uma biblioteca Python open-source para mover dados. Lê uma origem, deduz o esquema, e
+          escreve num destino.</td>
+      <td>Escrever à mão a deteção de esquema, o mapeamento de tipos, o estado incremental, as
+          repetições e a normalização — para cada origem, vezes sem conta.</td>
+    </tr>
+    <tr>
+      <td><strong>DuckDB</strong></td>
+      <td>Uma base de dados analítica que é um único ficheiro, sem servidor para gerir. Pense num
+          "SQLite para analítica".</td>
+      <td>Experimentar obrigaria a provisionar um armazém primeiro. O DuckDB torna a área intermédia
+          e os destinos locais gratuitos e instantâneos.</td>
+    </tr>
+    <tr>
+      <td><strong>HashiCorp Vault</strong></td>
+      <td>Um cofre dedicado a segredos, com controlo de acessos e registo de auditoria.</td>
+      <td>As passwords ficam em ficheiros de configuração, vão parar ao git por acidente, e não se
+          conseguem rodar sem caçar pelo código todo.</td>
+    </tr>
+    <tr>
+      <td><strong>LanceDB + embeddings</strong></td>
+      <td>Uma base de dados vetorial mais um modelo que transforma texto em números que capturam
+          significado.</td>
+      <td>Encontrar a tabela certa exigiria já saber o nome dela. Ver
+          <a href="#catalog">abaixo</a>.</td>
+    </tr>
+    <tr>
+      <td><strong>WebSockets</strong> <span style="opacity:.7">(Socket.IO)</span></td>
+      <td>Uma ligação por onde o servidor empurra informação, em vez de a página perguntar
+          repetidamente.</td>
+      <td>Arranca uma pipeline e fica a olhar para um símbolo a rodar, sem saber se está a trabalhar
+          ou preso.</td>
+    </tr>
+    <tr>
+      <td><strong>nginx</strong></td>
+      <td>Um servidor web à frente de tudo, que termina o HTTPS e encaminha os pedidos.</td>
+      <td>O browser fala com várias portas em HTTP simples, o que é incómodo e inseguro.</td>
+    </tr>
+    <tr>
+      <td><strong>Docker</strong></td>
+      <td>Empacotamento que faz uma dependência correr igual em qualquer máquina.</td>
+      <td>"Na minha máquina funciona" — cada programador novo perde um dia a montar o ambiente.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="catalog">Encontrar os dados</h2>
+<p class="q">"Qual é a tabela que tem os emails dos clientes?"</p>
+
+<p>Ao fim de um ano de plataforma a correr, isto torna-se um problema a sério. Há centenas de
+tabelas com nomes como <code>cust_mst_v2</code>, e quem sabia já saiu. A pesquisa normal não ajuda:
+procurar por "email" só encontra colunas que contenham literalmente as letras e-m-a-i-l.</p>
+
+<p>O catálogo segue outro caminho. Cada descrição de tabela e de coluna passa por um
+<strong>modelo de embeddings</strong> — um modelo que converte texto numa lista de números
+posicionados de modo a que coisas com <em>significado</em> parecido fiquem próximas. "Endereço de
+email", "contacto electrónico" e "email address" acabam perto umas das outras, mesmo não
+partilhando quase nenhuma letra. Pesquisar passa a ser encontrar os vizinhos mais próximos, e não
+comparar cadeias de caracteres.</p>
+
+<p>O modelo usado aqui, o <code>multilingual-e5-small</code>, cobre mais de 100 línguas — é por isso
+que uma descrição em português é encontrável a partir de uma pergunta em inglês. O LanceDB é o que
+guarda e pesquisa esses números com eficiência.</p>
+
+<h2 id="value">O que ganha de facto</h2>
+<p>Pondo a tecnologia de lado, a plataforma é uma afirmação sobre quatro coisas:</p>
+
+<div class="pain">
+  <div><div class="h">Em vez de</div><div class="h">Passa a ter</div></div>
+  <div>
+    <div class="c">Uma fila de pedidos à equipa de dados, medida em semanas.</div>
+    <div class="c"><b>Pessoas a construir as suas próprias pipelines</b>, com os engenheiros a rever em vez de escrever.</div>
+  </div>
+  <div>
+    <div class="c">Pipelines que só o autor percebe.</div>
+    <div class="c"><b>Python gerado que se lê</b>, revê e leva consigo se sair da plataforma.</div>
+  </div>
+  <div>
+    <div class="c">Falhas silenciosas descobertas quando alguém duvida de um dashboard.</div>
+    <div class="c"><b>Execuções registadas</b>, com logs, estados, repetições e notificações.</div>
+  </div>
+  <div>
+    <div class="c">Credenciais espalhadas por ficheiros de configuração.</div>
+    <div class="c"><b>Um cofre único</b>, com a pipeline a ir buscá-las em execução e a nunca as guardar.</div>
+  </div>
+</div>
+
+<h2 id="limits">Onde não encaixa</h2>
+<p>Uma secção honesta, porque uma ferramenta que diz servir para tudo não serve para nada.</p>
+<ul>
+  <li><strong>Streaming em tempo real.</strong> Isto é um sistema de lotes. As pipelines correm
+      agendadas ou a pedido. Processar eventos ao segundo é outra arquitetura.</li>
+  <li><strong>Volumes muito grandes numa só máquina.</strong> O desenho atual corre tudo num único
+      processo, num só servidor. Isso é confortável para milhões de linhas, não para milhares de
+      milhões — ver a <a href="pt.html#improvements">nota sobre escala</a> na referência de
+      arquitetura.</li>
+  <li><strong>Lógica de transformação muito específica.</strong> O nó de código é uma saída de
+      emergência, não um substituto de uma framework de transformação como o dbt quando a
+      modelação em si é a parte difícil.</li>
+  <li><strong>Ambientes regulados que exijam linhagem formal.</strong> Há catálogo e há logs, mas
+      não uma cadeia de auditoria certificada.</li>
+</ul>
+
+<div class="note">
+<p><strong>Para onde ir a seguir.</strong> Se quiser ver como tudo isto está montado — o modelo de
+processos, a organização do armazenamento, como um desenho se torna um programa a correr — a
+referência de <a href="pt.html">Arquitetura</a> cobre isso, incluindo os defeitos hoje conhecidos e
+as melhorias que compensam.</p>
+</div>
+
+</main>
+</div>
+</body>
+</html>
