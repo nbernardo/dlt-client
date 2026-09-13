@@ -509,7 +509,8 @@ class Workspace:
     def run_sql_query(database = None, query = None, destinationDB = None):
         try:
             cnx = DuckdbUtil.get_connection_for(f'{database}')
-            cnx.execute(f"SET schema='{destinationDB}'")
+            if(destinationDB):
+                cnx.execute(f"SET schema='{destinationDB}'")
             result = cnx.execute(query).fetchall()
             result = Workspace.normalize_decimals(result)
 
@@ -758,6 +759,7 @@ class Workspace:
 
         try:
             table = 'ppline_schedule'
+            if(DuckdbUtil.get_workspace_db_instance() == None): return
             if(DuckdbUtil.workspace_table_exists(table) == False):
                 DuckdbUtil.create_ppline_schedule_table()
 
@@ -823,6 +825,7 @@ class Workspace:
         if str(os.environ.get('PORT')) != '8001' and str(os.environ.get('PORT')) != '8000':
             return
         result = Workspace.get_ppline_schedule(namespace, ppline)
+        if(result == None): return
         schedules = {}
         if type(result) == list:
             schedules = { f'{ppline}^{rec.get('time')}': rec for rec in result }
