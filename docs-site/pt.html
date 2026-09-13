@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e2e-Data — Arquitetura</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<nav class="toc">
+  <div class="brand">e2e-Data</div>
+  <div class="brand-sub">Referência de arquitetura</div>
+  <div class="lang"><a href="index.html">EN</a><a class="on" href="pt.html">PT</a></div>
+  <div class="grp">Orientação</div>
+  <a href="#overview">O que é</a>
+  <a href="#layers">Arquitetura</a>
+  <div class="grp">Blueprint</div>
+  <a href="#blueprint">Do diagrama ao código</a>
+  <a href="#execution">Modelo de execução</a>
+  <a href="#lifecycle">Ciclo de vida</a>
+  <a href="#storage">Onde vivem os dados</a>
+  <div class="grp">Infraestrutura</div>
+  <a href="#infra">Topologia e portas</a>
+  <a href="#nginx">Encaminhamento nginx</a>
+  <a href="#secrets">Segredos</a>
+  <div class="grp">Futuro</div>
+  <a href="#defects">Defeitos conhecidos</a>
+  <a href="#improvements">Melhorias</a>
+</nav>
+
+<main>
+
+<h1>e2e-Data — Arquitetura</h1>
+<p class="lede">Uma plataforma de ETL low/no-code: o utilizador desenha uma pipeline numa tela, o
+backend transforma esse desenho num ficheiro Python que usa <a href="https://dlthub.com/">dlt</a>,
+e corre-o como subprocesso. Este documento descreve como isso funciona, como está montada a
+infraestrutura, e o que deve ser corrigido.</p>
+
+<div class="stats">
+  <div class="stat"><div class="n">14 411</div><div class="l">linhas Python · 87 ficheiros</div></div>
+  <div class="stat"><div class="n">20 316</div><div class="l">linhas JS do UI · 106 ficheiros</div></div>
+  <div class="stat"><div class="n">5</div><div class="l">tipos de origem</div></div>
+  <div class="stat"><div class="n">8</div><div class="l">motores de destino</div></div>
+</div>
+
+<h2 id="overview">O que é</h2>
+<p>O produto é um único repositório com as duas metades. O frontend assenta em
+<a href="https://stilljs.dev/">Still.js</a> com <a href="https://github.com/jerosoler/Drawflow">Drawflow</a>
+para a tela; o backend é Flask + Flask-SocketIO a envolver o <code>dlt</code>. Não há orquestrador
+separado — o próprio processo Flask agenda e executa tudo.</p>
+
+<p>Vale a pena enunciar a ideia central sem rodeios, porque tudo o resto decorre dela:
+<strong>uma pipeline não é interpretada em tempo de execução — é gerada como um ficheiro Python
+autónomo e executada como um processo separado do sistema operativo.</strong> Esse ficheiro fica
+em disco, em <code>backend/destinations/pipeline/&lt;namespace&gt;/</code>, é regenerado sempre que
+a pipeline é guardada, e pode ser lido e corrido à mão. A maior parte do comportamento do sistema,
+e a maior parte das suas arestas, vêm desta escolha.</p>
+
+<h3>Tipos de origem e destino</h3>
+<div class="tbl">
+<table>
+  <thead><tr><th>Origens</th><th>Destinos</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>SQL_SOURCE</code> · <code>API_SOURCE</code> · <code>FS_SOURCE</code> ·
+          <code>S3_SOURCE</code> · <code>CODE_SOURCE</code></td>
+      <td><code>DUCKDB_DEST</code> · <code>SQL_DEST</code> · <code>CODE_DEST</code><br>
+          motores: DuckDB, PostgreSQL, MySQL, MSSQL, Oracle, BigQuery, Databricks</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Os tipos de nó são declarados em <code>backend/src/utils/pipeline/NodeType.py</code>; cada um
+corresponde a uma classe em <code>backend/src/node_mapper/</code> e a um template de texto em
+<code>backend/src/pipeline_templates/</code>.</p>
+
+<h2 id="layers">Arquitetura</h2>
+<p>Tudo chega ao utilizador através de um único listener nginx. O nginx serve o UI como ficheiros
+estáticos e faz proxy de dois caminhos para o backend — um para a API REST, outro para o
+websocket. O backend é o único componente que fala com o Vault, com os ficheiros DuckDB e com os
+sistemas de dados do cliente.</p>
+
+<figure>
+<svg viewBox="0 0 860 430" role="img" aria-label="Arquitetura em camadas: o browser fala com o nginx na porta 8443, que serve os ficheiros estáticos do UI e faz proxy de /api e /pipeline para o backend Flask; o backend fala com o Vault, com quatro ficheiros DuckDB, e gera subprocessos de pipeline que leem das origens e escrevem nos destinos.">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9a5b2c"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="currentColor">
+
+    <rect x="16" y="20" width="128" height="52" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="80" y="42" text-anchor="middle" font-weight="600">Browser</text>
+    <text x="80" y="58" text-anchor="middle" font-size="10.5" opacity="0.7">Still.js + Drawflow</text>
+
+    <rect x="212" y="12" width="150" height="200" rx="7" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    <text x="287" y="32" text-anchor="middle" font-weight="600">nginx</text>
+    <text x="287" y="47" text-anchor="middle" font-size="10.5" opacity="0.7">TLS :8443</text>
+    <line x1="212" y1="58" x2="362" y2="58" stroke="currentColor" stroke-width="1" opacity="0.35"/>
+    <text x="228" y="78" font-size="11">/</text>
+    <text x="248" y="78" font-size="10.5" opacity="0.75">estático ./ui</text>
+    <text x="228" y="103" font-size="11">/api/</text>
+    <text x="262" y="103" font-size="10.5" opacity="0.75">proxy</text>
+    <text x="228" y="128" font-size="11">/pipeline</text>
+    <text x="288" y="128" font-size="10.5" opacity="0.75">ws</text>
+    <line x1="212" y1="146" x2="362" y2="146" stroke="currentColor" stroke-width="1" opacity="0.35"/>
+    <text x="228" y="166" font-size="10.5" opacity="0.75">upstream ip_hash</text>
+    <text x="228" y="182" font-size="10.5" opacity="0.75">:8001  :8002</text>
+    <text x="228" y="200" font-size="10" opacity="0.55">só o :8001 corre em dev</text>
+
+    <rect x="430" y="12" width="158" height="200" rx="7" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    <text x="509" y="32" text-anchor="middle" font-weight="600">Flask + SocketIO</text>
+    <text x="509" y="47" text-anchor="middle" font-size="10.5" opacity="0.7">app.py · :8001</text>
+    <line x1="430" y1="58" x2="588" y2="58" stroke="currentColor" stroke-width="1" opacity="0.35"/>
+    <text x="444" y="77" font-size="10.5" opacity="0.8">7 blueprints</text>
+    <text x="444" y="95" font-size="10.5" opacity="0.8">node_mapper</text>
+    <text x="444" y="113" font-size="10.5" opacity="0.8">thread do scheduler</text>
+    <text x="444" y="131" font-size="10.5" opacity="0.8">DltPipeline</text>
+    <text x="444" y="149" font-size="10.5" opacity="0.8">SecretManager</text>
+    <text x="444" y="167" font-size="10.5" opacity="0.8">LoggingService</text>
+    <text x="444" y="192" font-size="10" opacity="0.55">processo único</text>
+
+    <rect x="656" y="12" width="126" height="46" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="719" y="31" text-anchor="middle" font-weight="600" font-size="11.5">Vault</text>
+    <text x="719" y="46" text-anchor="middle" font-size="10" opacity="0.7">:8200 · segredos</text>
+
+    <rect x="656" y="76" width="126" height="60" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="719" y="95" text-anchor="middle" font-weight="600" font-size="11.5">Ficheiros DuckDB</text>
+    <text x="719" y="110" text-anchor="middle" font-size="10" opacity="0.7">workspace · logs</text>
+    <text x="719" y="124" text-anchor="middle" font-size="10" opacity="0.7">metastore · catálogo</text>
+
+    <rect x="656" y="154" width="126" height="46" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="719" y="173" text-anchor="middle" font-weight="600" font-size="11.5">LanceDB</text>
+    <text x="719" y="188" text-anchor="middle" font-size="10" opacity="0.7">catálogo vetorial</text>
+
+    <rect x="212" y="258" width="570" height="120" rx="8" fill="none"
+          stroke="#9a5b2c" stroke-width="1.6" stroke-dasharray="5 3"/>
+    <text x="228" y="280" font-weight="600" fill="#9a5b2c" font-size="12">Subprocesso da pipeline — processo separado, um por execução</text>
+
+    <rect x="232" y="296" width="140" height="62" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="302" y="316" text-anchor="middle" font-size="11" font-weight="600">.py gerado</text>
+    <text x="302" y="331" text-anchor="middle" font-size="10" opacity="0.7">destinations/pipeline/</text>
+    <text x="302" y="345" text-anchor="middle" font-size="10" opacity="0.7">&lt;ns&gt;/&lt;nome&gt;.py</text>
+
+    <rect x="410" y="296" width="120" height="62" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="470" y="322" text-anchor="middle" font-size="11" font-weight="600">dlt</text>
+    <text x="470" y="338" text-anchor="middle" font-size="10" opacity="0.7">extract→normalize→load</text>
+
+    <rect x="568" y="296" width="94" height="62" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="615" y="317" text-anchor="middle" font-size="11" font-weight="600">Origens</text>
+    <text x="615" y="332" text-anchor="middle" font-size="9.5" opacity="0.7">SQL · API · S3</text>
+    <text x="615" y="345" text-anchor="middle" font-size="9.5" opacity="0.7">FS · código</text>
+
+    <rect x="678" y="296" width="94" height="62" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="725" y="317" text-anchor="middle" font-size="11" font-weight="600">Destinos</text>
+    <text x="725" y="332" text-anchor="middle" font-size="9.5" opacity="0.7">DuckDB · PG</text>
+    <text x="725" y="345" text-anchor="middle" font-size="9.5" opacity="0.7">BQ · Databricks</text>
+
+    <line x1="146" y1="46" x2="206" y2="46" stroke="currentColor" stroke-width="1.4" marker-end="url(#a1)"/>
+    <text x="176" y="38" text-anchor="middle" font-size="9.5" opacity="0.75">HTTPS</text>
+
+    <line x1="364" y1="103" x2="424" y2="103" stroke="currentColor" stroke-width="1.4" marker-end="url(#a1)"/>
+    <text x="394" y="96" text-anchor="middle" font-size="9.5" opacity="0.75">HTTP</text>
+
+    <line x1="590" y1="35" x2="650" y2="35" stroke="currentColor" stroke-width="1.4" marker-end="url(#a1)"/>
+    <text x="620" y="28" text-anchor="middle" font-size="9.5" opacity="0.75">lê</text>
+    <line x1="590" y1="106" x2="650" y2="106" stroke="currentColor" stroke-width="1.4" marker-end="url(#a1)"/>
+    <text x="620" y="99" text-anchor="middle" font-size="9.5" opacity="0.75">l/e</text>
+    <line x1="590" y1="177" x2="650" y2="177" stroke="currentColor" stroke-width="1.4" marker-end="url(#a1)"/>
+
+    <path d="M470,214 L470,290" stroke="#9a5b2c" stroke-width="1.6" fill="none" marker-end="url(#a2)"/>
+    <text x="480" y="252" font-size="10" fill="#9a5b2c">lança e lê o stdout</text>
+
+    <line x1="374" y1="327" x2="404" y2="327" stroke="currentColor" stroke-width="1.3" marker-end="url(#a1)"/>
+    <line x1="562" y1="327" x2="532" y2="327" stroke="currentColor" stroke-width="1.3" marker-end="url(#a1)"/>
+    <line x1="664" y1="327" x2="672" y2="327" stroke="currentColor" stroke-width="1.3" marker-end="url(#a1)"/>
+  </g>
+</svg>
+<figcaption><b>Figura 1 — Topologia de execução.</b> Um único listener nginx serve tudo. O processo
+Flask é um só processo, que serve HTTP e é dono da thread do scheduler; cada execução de pipeline
+é um processo-filho que ele lança e cujo stdout interpreta.</figcaption>
+</figure>
+
+<h2 id="blueprint">Blueprint: do diagrama ao código</h2>
+<p>Quando o utilizador guarda uma pipeline, o grafo da tela é enviado para
+<code>POST /pipeline/create</code>. O backend não guarda o grafo para o interpretar depois —
+compila-o de uma vez, para texto.</p>
+
+<figure>
+<svg viewBox="0 0 860 250" role="img" aria-label="Compilação da pipeline: o grafo da tela é enviado ao backend, o NodeFactory constrói os objetos de nó, o TemplateNodeType escolhe e preenche um template de texto, e o resultado é escrito em disco como ficheiro Python, executado mais tarde.">
+  <defs>
+    <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" fill="currentColor">
+    <rect x="14" y="60" width="118" height="66" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="73" y="83" text-anchor="middle" font-weight="600">Grafo da tela</text>
+    <text x="73" y="99" text-anchor="middle" font-size="10" opacity="0.7">JSON do Drawflow</text>
+    <text x="73" y="113" text-anchor="middle" font-size="10" opacity="0.7">nós + ligações</text>
+
+    <rect x="178" y="60" width="126" height="66" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="241" y="83" text-anchor="middle" font-weight="600">NodeFactory</text>
+    <text x="241" y="99" text-anchor="middle" font-size="10" opacity="0.7">SqlDBComponent</text>
+    <text x="241" y="113" text-anchor="middle" font-size="10" opacity="0.7">InputAPI · Bucket · …</text>
+
+    <rect x="350" y="60" width="132" height="66" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="416" y="83" text-anchor="middle" font-weight="600">TemplateNodeType</text>
+    <text x="416" y="99" text-anchor="middle" font-size="10" opacity="0.7">escolhe um .txt</text>
+    <text x="416" y="113" text-anchor="middle" font-size="10" opacity="0.7">substitui parâmetros</text>
+
+    <rect x="528" y="60" width="126" height="66" rx="7" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    <text x="591" y="83" text-anchor="middle" font-weight="600">.py gerado</text>
+    <text x="591" y="99" text-anchor="middle" font-size="10" opacity="0.7">escrito em disco</text>
+    <text x="591" y="113" text-anchor="middle" font-size="10" opacity="0.7">fora do git</text>
+
+    <rect x="700" y="60" width="146" height="66" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="773" y="83" text-anchor="middle" font-weight="600">Metadados</text>
+    <text x="773" y="99" text-anchor="middle" font-size="10" opacity="0.7">pipeline_metadata</text>
+    <text x="773" y="113" text-anchor="middle" font-size="10" opacity="0.7">no DuckDB de workspace</text>
+
+    <line x1="134" y1="93" x2="172" y2="93" stroke="currentColor" stroke-width="1.4" marker-end="url(#b1)"/>
+    <line x1="306" y1="93" x2="344" y2="93" stroke="currentColor" stroke-width="1.4" marker-end="url(#b1)"/>
+    <line x1="484" y1="93" x2="522" y2="93" stroke="currentColor" stroke-width="1.4" marker-end="url(#b1)"/>
+    <line x1="656" y1="93" x2="694" y2="93" stroke="currentColor" stroke-width="1.4" marker-end="url(#b1)"/>
+
+    <text x="153" y="86" text-anchor="middle" font-size="9" opacity="0.7">POST</text>
+    <text x="325" y="86" text-anchor="middle" font-size="9" opacity="0.7">render</text>
+    <text x="503" y="86" text-anchor="middle" font-size="9" opacity="0.7">escreve</text>
+    <text x="675" y="86" text-anchor="middle" font-size="9" opacity="0.7">regista</text>
+
+    <text x="14" y="176" font-size="11" opacity="0.85" font-weight="600">Templates (backend/src/pipeline_templates/)</text>
+    <text x="14" y="196" font-size="10.5" opacity="0.7">sql_db · sql_db_transform · sql_server · api · api_odoo · simple (ficheiros) ·</text>
+    <text x="14" y="212" font-size="10.5" opacity="0.7">simple_s3_auth · simple_s3_anon_login · dlt_code · …e variantes com transformação</text>
+    <text x="14" y="236" font-size="10" opacity="0.6" font-style="italic">O template escolhido depende do tipo de origem, de existir ou não um nó de transformação, e da forma como a autenticação está configurada.</text>
+  </g>
+</svg>
+<figcaption><b>Figura 2 — Compilação, não interpretação.</b> O grafo é compilado para um ficheiro
+Python uma única vez, ao guardar. O template é escolhido a partir do tipo de origem e da forma do
+grafo; os parâmetros são substituídos como texto.</figcaption>
+</figure>
+
+<div class="warn">
+<p><strong>Consequência a reter.</strong> Como os templates são preenchidos como texto no momento
+em que se guarda, valores específicos da máquina ficam gravados. O
+<code>TemplateNodeType.py:185</code> escolhe o separador de caminhos a partir de
+<code>platform.system()</code>, por isso um ficheiro gerado em Windows não importa corretamente em
+Linux. Regenerar a pipeline pelo UI resolve; copiar ficheiros gerados entre máquinas não.</p>
+</div>
+
+<h2 id="execution">Modelo de execução</h2>
+<p>Uma execução arranca pela thread do scheduler ou por
+<code>POST /ppline/run/&lt;ns&gt;/&lt;pipeline&gt;</code>. Em qualquer dos casos chega a
+<code>DltPipeline.immediate_run</code>, que lança o ficheiro gerado como processo-filho e depois lê
+o seu stdout linha a linha. <strong>O stdout é o protocolo</strong>: o filho imprime linhas
+etiquetadas que o pai interpreta para saber o que aconteceu.</p>
+
+<figure>
+<svg viewBox="0 0 860 340" role="img" aria-label="Sequência de execução: o backend escreve um timestamp de início no stdin do filho, o filho corre o dlt e imprime linhas de protocolo no stdout, o pai interpreta-as, e no fim corre a fase de data warehouse. O stderr é ligado a um pipe mas nunca lido.">
+  <defs>
+    <marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+    <marker id="c2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9a5b2c"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" fill="currentColor">
+    <rect x="30" y="16" width="150" height="34" rx="6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="105" y="38" text-anchor="middle" font-weight="600">Backend (pai)</text>
+    <line x1="105" y1="50" x2="105" y2="310" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+
+    <rect x="330" y="16" width="180" height="34" rx="6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="420" y="38" text-anchor="middle" font-weight="600">Subprocesso da pipeline</text>
+    <line x1="420" y1="50" x2="420" y2="310" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+
+    <rect x="660" y="16" width="170" height="34" rx="6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="745" y="38" text-anchor="middle" font-weight="600">Stage → DW</text>
+    <line x1="745" y1="50" x2="745" y2="310" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+
+    <line x1="105" y1="76" x2="414" y2="76" stroke="currentColor" stroke-width="1.3" marker-end="url(#c1)"/>
+    <text x="260" y="70" text-anchor="middle" font-size="10">create_subprocess_exec('python', ficheiro)</text>
+
+    <line x1="105" y1="104" x2="414" y2="104" stroke="currentColor" stroke-width="1.3" marker-end="url(#c1)"/>
+    <text x="260" y="98" text-anchor="middle" font-size="10">stdin ← timestamp de início</text>
+
+    <line x1="414" y1="140" x2="111" y2="140" stroke="currentColor" stroke-width="1.3" marker-end="url(#c1)"/>
+    <text x="262" y="134" text-anchor="middle" font-size="10">stdout: SHORT_QUERY=…</text>
+
+    <line x1="414" y1="164" x2="111" y2="164" stroke="currentColor" stroke-width="1.3" marker-end="url(#c1)"/>
+    <text x="262" y="158" text-anchor="middle" font-size="10">stdout: DEST_TABLES=… TABLESPK=…</text>
+
+    <line x1="414" y1="188" x2="111" y2="188" stroke="currentColor" stroke-width="1.3" marker-end="url(#c1)"/>
+    <text x="262" y="182" text-anchor="middle" font-size="10">stdout: DEST_STRG=…</text>
+
+    <line x1="414" y1="216" x2="111" y2="216" stroke="currentColor" stroke-width="1.5" marker-end="url(#c1)"/>
+    <text x="262" y="210" text-anchor="middle" font-size="10" font-weight="600">stdout: DATA=…datasetname… → termina o ciclo</text>
+
+    <line x1="111" y1="252" x2="739" y2="252" stroke="currentColor" stroke-width="1.3" marker-end="url(#c1)"/>
+    <text x="425" y="246" text-anchor="middle" font-size="10">se houver área de stage: PipelineDWPhaseRunner.run_async</text>
+
+    <line x1="739" y1="286" x2="111" y2="286" stroke="currentColor" stroke-width="1.3" marker-end="url(#c1)"/>
+    <text x="425" y="280" text-anchor="middle" font-size="10">checkpoint COMPLETED_DWH · triggers · email de sucesso</text>
+
+    <line x1="420" y1="118" x2="560" y2="118" stroke="#9a5b2c" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#c2)"/>
+    <text x="566" y="115" font-size="10" fill="#9a5b2c">stderr ligado…</text>
+    <text x="566" y="129" font-size="10" fill="#9a5b2c" font-weight="600">…nunca lido</text>
+  </g>
+</svg>
+<figcaption><b>Figura 3 — O protocolo do stdout.</b> O pai fica a saber o nome do dataset, as
+tabelas de destino e as chaves primárias a partir de linhas etiquetadas no stdout do filho. A linha
+<code>DATA=</code> é a que termina o ciclo de leitura.
+<span style="color:var(--accent)">O stderr é criado como pipe e nunca é drenado</span> — a coisa
+mais importante a saber quando se depura uma execução falhada.</figcaption>
+</figure>
+
+<h3>As linhas do protocolo</h3>
+<div class="tbl">
+<table>
+  <thead><tr><th>Prefixo</th><th>Transporta</th><th>Efeito no ciclo do pai</th></tr></thead>
+  <tbody>
+    <tr><td><code>DATA=__dlt__destination__datasetname__:</code></td><td>nome do dataset</td><td><strong>termina</strong> o ciclo (sucesso)</td></tr>
+    <tr><td><code>DEST_TABLES=__dest_tables__:</code></td><td>tabelas de destino</td><td>continua</td></tr>
+    <tr><td><code>TABLESPK=__tables_pks__:</code></td><td>chaves primárias</td><td>continua</td></tr>
+    <tr><td><code>DEST_STRG=__dest_storage__:</code></td><td>ficheiro de stage</td><td>continua</td></tr>
+    <tr><td><code>SHORT_QUERY=__e2e_short_query_:</code></td><td>query de pré-visualização</td><td>continua</td></tr>
+    <tr><td><code>EMAIL=__send_params__:</code></td><td>dados da notificação</td><td>continua</td></tr>
+    <tr><td><em>linha vazia</em></td><td>—</td><td>continua <span class="tag high">ver defeito 1</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="lifecycle">Ciclo de vida de uma execução</h2>
+<p>Cada execução é acompanhada pelo <code>PipelineCheckpoint</code>, que persiste o estado para
+que uma repetição possa retomar em vez de recomeçar. Os estados estão em
+<code>backend/src/utils/pipeline/Enums.py</code>.</p>
+
+<figure>
+<svg viewBox="0 0 860 190" role="img" aria-label="Máquina de estados do checkpoint: INIT passa a STAGED quando existe área de stage, senão vai direto a DONE; STAGED passa a COMPLETED_DWH depois da fase de data warehouse; falhas vão para FAILED e podem ser arquivadas ou repetidas com recuo exponencial.">
+  <defs>
+    <marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" fill="currentColor">
+    <rect x="20" y="52" width="92" height="40" rx="20" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="66" y="77" text-anchor="middle" font-weight="600">INIT</text>
+
+    <rect x="190" y="16" width="104" height="40" rx="20" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="242" y="41" text-anchor="middle" font-weight="600">STAGED</text>
+
+    <rect x="190" y="112" width="104" height="40" rx="20" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="242" y="137" text-anchor="middle" font-weight="600">DONE</text>
+
+    <rect x="376" y="16" width="150" height="40" rx="20" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="451" y="41" text-anchor="middle" font-weight="600">COMPLETED_DWH</text>
+
+    <rect x="376" y="112" width="104" height="40" rx="20" fill="none" stroke="#9a5b2c" stroke-width="1.5"/>
+    <text x="428" y="137" text-anchor="middle" font-weight="600" fill="#9a5b2c">FAILED</text>
+
+    <rect x="576" y="112" width="104" height="40" rx="20" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="628" y="137" text-anchor="middle" font-weight="600">ARCHIVED</text>
+
+    <rect x="576" y="16" width="120" height="40" rx="20" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="636" y="41" text-anchor="middle" font-weight="600">DELAYED</text>
+
+    <path d="M114,66 L184,38" stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#d1)"/>
+    <text x="140" y="44" font-size="9.5" opacity="0.8">com stage</text>
+
+    <path d="M114,80 L184,126" stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#d1)"/>
+    <text x="126" y="112" font-size="9.5" opacity="0.8">sem stage</text>
+
+    <line x1="296" y1="36" x2="370" y2="36" stroke="currentColor" stroke-width="1.3" marker-end="url(#d1)"/>
+    <text x="333" y="29" text-anchor="middle" font-size="9.5" opacity="0.8">fase DW</text>
+
+    <line x1="296" y1="132" x2="370" y2="132" stroke="currentColor" stroke-width="1.3" marker-end="url(#d1)"/>
+    <text x="333" y="125" text-anchor="middle" font-size="9.5" opacity="0.8">erro</text>
+
+    <line x1="482" y1="132" x2="570" y2="132" stroke="currentColor" stroke-width="1.3" marker-end="url(#d1)"/>
+    <text x="526" y="125" text-anchor="middle" font-size="9.5" opacity="0.8">operador</text>
+
+    <path d="M428,108 L428,80 Q428,66 442,66 L560,66 Q574,66 574,52" stroke="currentColor"
+          stroke-width="1.3" fill="none" marker-end="url(#d1)"/>
+    <text x="470" y="62" font-size="9.5" opacity="0.8">repetição · recuo exponencial</text>
+
+    <text x="20" y="180" font-size="10" opacity="0.6" font-style="italic">TAKING_CONTROL / BASTION_PASSED marca a execução que detém o lock da área de stage partilhada, quando várias pipelines a usam.</text>
+  </g>
+</svg>
+<figcaption><b>Figura 4 — Estados do checkpoint.</b> O desenho em duas fases existe para que várias
+pipelines possam aterrar numa área de stage partilhada e só depois ser integradas no data warehouse
+por ordem controlada.</figcaption>
+</figure>
+
+<h2 id="storage">Onde vivem os dados</h2>
+<p>Há quatro ficheiros DuckDB distintos, mais o Vault e o LanceDB. Confundem-se com facilidade
+porque terminam todos em <code>.duckdb</code>, e um deles é a razão pela qual o backend não pode
+correr em dois processos.</p>
+
+<figure>
+<svg viewBox="0 0 860 260" role="img" aria-label="Quatro ficheiros DuckDB: base de workspace com metadados e agendamentos das pipelines, base de logs, metastore por pipeline, e bases de stage e destino. O Vault guarda credenciais e o LanceDB o catálogo vetorial.">
+  <defs>
+    <marker id="e1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" fill="currentColor">
+    <rect x="300" y="14" width="176" height="44" rx="7" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    <text x="388" y="33" text-anchor="middle" font-weight="600">Processo backend</text>
+    <text x="388" y="49" text-anchor="middle" font-size="10" opacity="0.7">detém todas as ligações</text>
+
+    <rect x="14" y="106" width="150" height="72" rx="7" fill="none" stroke="#9a5b2c" stroke-width="1.6"/>
+    <text x="89" y="126" text-anchor="middle" font-weight="600" font-size="11" fill="#9a5b2c">dltworkspace.duckdb</text>
+    <text x="89" y="142" text-anchor="middle" font-size="9.5" opacity="0.75">pipeline_metadata</text>
+    <text x="89" y="156" text-anchor="middle" font-size="9.5" opacity="0.75">ppline_schedule</text>
+    <text x="89" y="170" text-anchor="middle" font-size="9.5" opacity="0.75">socket_connection · cache</text>
+
+    <rect x="186" y="106" width="140" height="72" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="256" y="126" text-anchor="middle" font-weight="600" font-size="11">dltlogs.duckdb</text>
+    <text x="256" y="142" text-anchor="middle" font-size="9.5" opacity="0.75">pipeline_logs</text>
+    <text x="256" y="156" text-anchor="middle" font-size="9.5" opacity="0.75">escritas em lote</text>
+    <text x="256" y="170" text-anchor="middle" font-size="9.5" opacity="0.75">janela de 30 dias</text>
+
+    <rect x="348" y="106" width="150" height="72" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="423" y="126" text-anchor="middle" font-weight="600" font-size="11">metastore.duckdb</text>
+    <text x="423" y="142" text-anchor="middle" font-size="9.5" opacity="0.75">um por pipeline</text>
+    <text x="423" y="156" text-anchor="middle" font-size="9.5" opacity="0.75">checkpoints · triggers</text>
+    <text x="423" y="170" text-anchor="middle" font-size="9.5" opacity="0.75">dicionário de dados</text>
+
+    <rect x="520" y="106" width="164" height="72" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="602" y="126" text-anchor="middle" font-weight="600" font-size="11">stage + destino</text>
+    <text x="602" y="142" text-anchor="middle" font-size="9.5" opacity="0.75">__e2estage_&lt;ts&gt;_for_&lt;p&gt;</text>
+    <text x="602" y="156" text-anchor="middle" font-size="9.5" opacity="0.75">&lt;pipeline&gt;.duckdb</text>
+    <text x="602" y="170" text-anchor="middle" font-size="9.5" opacity="0.75">escritos pelo filho</text>
+
+    <rect x="706" y="106" width="140" height="72" rx="7" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="776" y="126" text-anchor="middle" font-weight="600" font-size="11">Vault + LanceDB</text>
+    <text x="776" y="142" text-anchor="middle" font-size="9.5" opacity="0.75">credenciais (KV)</text>
+    <text x="776" y="156" text-anchor="middle" font-size="9.5" opacity="0.75">catalog.lance</text>
+    <text x="776" y="170" text-anchor="middle" font-size="9.5" opacity="0.75">multilingual-e5-small</text>
+
+    <line x1="340" y1="60" x2="120" y2="100" stroke="#9a5b2c" stroke-width="1.4" marker-end="url(#e1)"/>
+    <line x1="368" y1="60" x2="266" y2="100" stroke="currentColor" stroke-width="1.2" marker-end="url(#e1)"/>
+    <line x1="404" y1="60" x2="420" y2="100" stroke="currentColor" stroke-width="1.2" marker-end="url(#e1)"/>
+    <line x1="436" y1="60" x2="580" y2="100" stroke="currentColor" stroke-width="1.2" marker-end="url(#e1)"/>
+    <line x1="464" y1="60" x2="750" y2="100" stroke="currentColor" stroke-width="1.2" marker-end="url(#e1)"/>
+
+    <text x="14" y="212" font-size="10.5" fill="#9a5b2c" font-weight="600">O DuckDB usa lock exclusivo de ficheiro.</text>
+    <text x="14" y="228" font-size="10.5" opacity="0.75">Só um processo pode ter cada base aberta para escrita — é por isso que o reloader do Werkzeug</text>
+    <text x="14" y="243" font-size="10.5" opacity="0.75">(dois processos) parte a inicialização dos logs, e por isso existe o <tspan font-family="ui-monospace, monospace">USE_RELOADER=0</tspan>.</text>
+  </g>
+</svg>
+<figcaption><b>Figura 5 — O mapa de armazenamento.</b> A base de workspace é a que importa em
+termos operacionais: é aberta uma vez por processo, e é o seu lock exclusivo que obriga o backend a
+correr num só processo.</figcaption>
+</figure>
+
+<h2 id="infra">Infraestrutura e portas</h2>
+<p>O desenvolvimento local corre o backend nativamente e as duas dependências em containers. O
+ambiente suportado é Linux — em WSL2 os containers correm no Docker Desktop do lado do Windows e
+são alcançáveis por <code>localhost</code>, já que o WSL2 o reencaminha.</p>
+
+<figure>
+<svg viewBox="0 0 860 300" role="img" aria-label="Topologia de desenvolvimento: dentro do WSL2 correm o backend Flask na porta 8001 e o nginx nas 8443 e 8181; no Windows o Docker Desktop corre o Vault na 8200 e uma origem PostgreSQL de teste na 5433; o localhost é partilhado entre WSL2 e Windows.">
+  <defs>
+    <marker id="f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" fill="currentColor">
+    <rect x="14" y="14" width="400" height="240" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="30" y="36" font-weight="600">WSL2 · Ubuntu</text>
+    <text x="30" y="51" font-size="10" opacity="0.65">repo no filesystem Linux, venv Python 3.12</text>
+
+    <rect x="34" y="68" width="164" height="58" rx="6" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="116" y="90" text-anchor="middle" font-weight="600" font-size="11">nginx</text>
+    <text x="116" y="106" text-anchor="middle" font-size="10" opacity="0.75">:8443 aplicação (TLS)</text>
+    <text x="116" y="119" text-anchor="middle" font-size="10" opacity="0.75">:8181 esta documentação</text>
+
+    <rect x="230" y="68" width="164" height="58" rx="6" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="312" y="90" text-anchor="middle" font-weight="600" font-size="11">Backend Flask</text>
+    <text x="312" y="106" text-anchor="middle" font-size="10" opacity="0.75">:8001</text>
+    <text x="312" y="119" text-anchor="middle" font-size="10" opacity="0.75">+ thread do scheduler</text>
+
+    <rect x="34" y="150" width="360" height="84" rx="6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <text x="50" y="170" font-size="10.5" opacity="0.8" font-weight="600">Estado em disco (fora do git)</text>
+    <text x="50" y="188" font-size="10" opacity="0.7">backend/dbs/ — workspace, logs</text>
+    <text x="50" y="203" font-size="10" opacity="0.7">backend/destinations/pipeline/ — .py gerados</text>
+    <text x="50" y="218" font-size="10" opacity="0.7">backend/destinations/duckdb/ — dados de stage e destino</text>
+
+    <rect x="460" y="14" width="386" height="240" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="476" y="36" font-weight="600">Windows · Docker Desktop</text>
+    <text x="476" y="51" font-size="10" opacity="0.65">alcançável do WSL2 por localhost</text>
+
+    <rect x="480" y="68" width="164" height="58" rx="6" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="562" y="90" text-anchor="middle" font-weight="600" font-size="11">Vault</text>
+    <text x="562" y="106" text-anchor="middle" font-size="10" opacity="0.75">:8200 · modo dev</text>
+    <text x="562" y="119" text-anchor="middle" font-size="10" opacity="0.75">token: root</text>
+
+    <rect x="666" y="68" width="164" height="58" rx="6" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <text x="748" y="90" text-anchor="middle" font-weight="600" font-size="11">sample-store-db</text>
+    <text x="748" y="106" text-anchor="middle" font-size="10" opacity="0.75">:5433 · PostgreSQL 16</text>
+    <text x="748" y="119" text-anchor="middle" font-size="10" opacity="0.75">origem de teste</text>
+
+    <rect x="480" y="150" width="350" height="84" rx="6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <text x="496" y="170" font-size="10.5" opacity="0.8" font-weight="600">Não faz parte do produto</text>
+    <text x="496" y="188" font-size="10" opacity="0.7">O sample-store-db é um conjunto fictício de retalho usado</text>
+    <text x="496" y="203" font-size="10" opacity="0.7">para exercitar pipelines: 8 categorias, 80 produtos, 500</text>
+    <text x="496" y="218" font-size="10" opacity="0.7">clientes, 4 000 encomendas, ~9 900 linhas de encomenda.</text>
+
+    <line x1="200" y1="97" x2="224" y2="97" stroke="currentColor" stroke-width="1.4" marker-end="url(#f1)"/>
+    <path d="M312,130 L312,142 Q312,146 318,146 L560,146 Q566,146 566,134 L566,130"
+          stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#f1)"/>
+    <text x="404" y="143" text-anchor="middle" font-size="9.5" opacity="0.75">segredos</text>
+    <path d="M340,130 L340,250 Q340,262 356,262 L740,262 Q752,262 752,150 L752,130"
+          stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#f1)"/>
+    <text x="546" y="276" text-anchor="middle" font-size="9.5" opacity="0.75">a pipeline lê os dados de origem</text>
+  </g>
+</svg>
+<figcaption><b>Figura 6 — Topologia de desenvolvimento.</b> O backend corre nativamente dentro do
+WSL2; o Vault e a origem de teste correm como containers no Windows. O Windows nativo para o
+backend foi tentado e abandonado — ver <a href="#improvements">Melhorias</a>.</figcaption>
+</figure>
+
+<h3>Mapa de portas</h3>
+<div class="tbl">
+<table>
+  <thead><tr><th>Porta</th><th>Quem</th><th>Notas</th></tr></thead>
+  <tbody>
+    <tr><td><code>8443</code></td><td>nginx (TLS)</td><td>a aplicação; certificado self-signed em <code>dev-certs/</code></td></tr>
+    <tr><td><code>8181</code></td><td>nginx (simples)</td><td>esta documentação</td></tr>
+    <tr><td><code>8001</code></td><td>Flask nó 1</td><td>o único nó que corre em <code>dev</code></td></tr>
+    <tr><td><code>8002</code></td><td>Flask nó 2</td><td>declarado no upstream, só arranca em <code>prod</code></td></tr>
+    <tr><td><code>8200</code></td><td>Vault</td><td>modo dev localmente; os segredos não sobrevivem a um restart</td></tr>
+    <tr><td><code>5433</code></td><td>sample-store-db</td><td>origem de teste, não faz parte do produto</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="note">
+<p><strong>O primeiro pedido depois do <code>make dev</code> pode devolver 502.</strong> O bloco
+<code>upstream</code> declara <code>:8001</code> e <code>:8002</code> com <code>ip_hash</code>, mas
+só o <code>:8001</code> corre em desenvolvimento. Os pedidos encaminhados para o <code>:8002</code>
+falham até o nginx o marcar como indisponível. Recarregar resolve.</p>
+</div>
+
+<h3>Targets do Make</h3>
+<div class="tbl">
+<table>
+  <thead><tr><th>Target</th><th>Faz</th></tr></thead>
+  <tbody>
+    <tr><td><code>make install</code></td><td>dependências (uv ou pip) + extensões DuckDB + modelo fastembed</td></tr>
+    <tr><td><code>make certs</code></td><td>certificado self-signed em <code>dev-certs/</code>, uma vez</td></tr>
+    <tr><td><code>make dev</code></td><td>gera o <code>nginx.conf</code> com <code>127.0.0.1</code>, arranca nginx + nó 8001</td></tr>
+    <tr><td><code>make stage</code></td><td>o mesmo, mas o upstream usa o IP da máquina na rede local</td></tr>
+    <tr><td><code>make prod</code></td><td>porta 443, certificados Let's Encrypt, quatro nós, precisa de <code>sudo</code></td></tr>
+    <tr><td><code>make check-ip</code></td><td>mostra o SO detetado e o IP resolvido</td></tr>
+    <tr><td><code>make clean</code></td><td>pára tudo <span class="tag">chama sudo pkill — pede password</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="nginx">Encaminhamento nginx</h2>
+<p>Um único template, <code>nginx.conf.template</code>, é convertido por <code>sed</code> em
+<code>nginx.conf</code> no arranque. São substituídos quatro marcadores:
+<code>{{PORT}}</code>, <code>{{CERT}}</code>, <code>{{KEY}}</code> e <code>{{HOST_IP}}</code>.</p>
+
+<pre><code>location /api/     → proxy_pass http://backend_cluster/;   # repare na barra final:
+                                                            # /api/user → backend /user
+location ~ ^/(pipeline|socket\.io)
+                   → rewrite ^/pipeline(.*)$ /socket.io$1
+                     proxy_pass http://backend_cluster;      # cabeçalhos de upgrade definidos
+location /         → try_files $uri $uri/ =404;              # UI estático a partir de ./ui</code></pre>
+
+<p>A barra final no <code>proxy_pass</code> do bloco <code>/api/</code> remove o prefixo. É por
+isso que o <code>baseUrl</code> do UI é <code>https://localhost:8443/api</code> enquanto os
+blueprints do Flask registam rotas simples como <code>/user/login</code>.</p>
+
+<h2 id="secrets">Segredos</h2>
+<p>As credenciais nunca ficam nos ficheiros de pipeline. O <code>SecretManager</code> vai buscá-las
+ao Vault em tempo de execução, tanto no backend como dentro da pipeline gerada — o filho recebe
+<code>VAULT_ADDR</code> / <code>HASHICORP_TOKEN</code> pelo ambiente herdado
+(<code>DltPipeline.prepare_pipeline_env_vars</code>).</p>
+<p>A configuração da aplicação vem de <code>backend/src/.env</code>, lido por um parser feito à mão
+em <code>utils/env_util.py</code>, chamado no topo do <code>app.py</code> — antes de qualquer outro
+import, porque o <code>controller/RequestContext.py</code> lê o <code>ALLOW_ORIGINS</code> ao nível
+do módulo e rebenta se ele faltar. Não existe <code>python-dotenv</code> no código.</p>
+
+<h2 id="defects">Defeitos conhecidos</h2>
+<p>Cinco defeitos encontrados ao pôr uma pipeline de base de dados SQL a correr ponta a ponta.
+Nenhum está corrigido. As descrições completas, prontas a colar em issues, estão em
+<code>docs/dev/pipeline-execution-findings.md</code>.</p>
+
+<p>Os dois primeiros são os que mais pesam, porque juntos transformam qualquer falha de pipeline
+numa execução aparentemente pendurada e sem qualquer informação de diagnóstico.</p>
+
+<figure>
+<svg viewBox="0 0 860 220" role="img" aria-label="Comparação entre o ciclo de leitura atual e a correção: hoje uma linha vazia vinda do EOF devolve verdadeiro e o ciclo repete-se para sempre a consumir CPU; com uma saída no EOF o ciclo termina e o código de saída pode ser reportado como execução falhada.">
+  <defs>
+    <marker id="g1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+    <marker id="g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9a5b2c"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="currentColor">
+    <text x="16" y="20" font-weight="600" font-size="12" fill="#9a5b2c">Hoje — o filho morreu</text>
+    <rect x="16" y="32" width="104" height="38" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="68" y="55" text-anchor="middle" font-size="10.5">readline()</text>
+
+    <rect x="152" y="32" width="104" height="38" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="204" y="50" text-anchor="middle" font-size="10.5">devolve b''</text>
+    <text x="204" y="63" text-anchor="middle" font-size="9.5" opacity="0.7">EOF, sem esperar</text>
+
+    <rect x="288" y="32" width="118" height="38" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="347" y="50" text-anchor="middle" font-size="10.5">trace('') → True</text>
+    <text x="347" y="63" text-anchor="middle" font-size="9.5" opacity="0.7">linha 290</text>
+
+    <line x1="122" y1="51" x2="146" y2="51" stroke="currentColor" stroke-width="1.3" marker-end="url(#g1)"/>
+    <line x1="258" y1="51" x2="282" y2="51" stroke="currentColor" stroke-width="1.3" marker-end="url(#g1)"/>
+    <path d="M406,51 L432,51 Q446,51 446,65 L446,82 Q446,96 432,96 L30,96 Q16,96 16,82 L16,64"
+          stroke="#9a5b2c" stroke-width="1.6" fill="none" marker-end="url(#g2)"/>
+    <text x="230" y="112" text-anchor="middle" font-size="10.5" fill="#9a5b2c" font-weight="600">ciclo infinito · um core a 100% · a execução nunca termina</text>
+
+    <line x1="16" y1="132" x2="844" y2="132" stroke="currentColor" stroke-width="1" opacity="0.25"/>
+
+    <text x="490" y="20" font-weight="600" font-size="12">Com saída no EOF</text>
+    <rect x="490" y="32" width="104" height="38" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="542" y="55" text-anchor="middle" font-size="10.5">readline()</text>
+
+    <rect x="626" y="32" width="104" height="38" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <text x="678" y="50" text-anchor="middle" font-size="10.5">if not raw:</text>
+    <text x="678" y="63" text-anchor="middle" font-size="10.5">break</text>
+
+    <rect x="762" y="32" width="82" height="38" rx="6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <text x="803" y="50" text-anchor="middle" font-size="10.5">verifica</text>
+    <text x="803" y="63" text-anchor="middle" font-size="10.5">exit code</text>
+
+    <line x1="596" y1="51" x2="620" y2="51" stroke="currentColor" stroke-width="1.3" marker-end="url(#g1)"/>
+    <line x1="732" y1="51" x2="756" y2="51" stroke="currentColor" stroke-width="1.3" marker-end="url(#g1)"/>
+    <text x="666" y="112" text-anchor="middle" font-size="10.5" font-weight="600">execução reportada como FAILED, com o motivo</text>
+
+    <text x="16" y="158" font-size="11" font-weight="600">E drenar o stderr</text>
+    <text x="16" y="176" font-size="10.5" opacity="0.75">O stderr é ligado a um pipe e nunca lido, por isso todos os tracebacks que o filho escreve são deitados fora.</text>
+    <text x="16" y="192" font-size="10.5" opacity="0.75">Drená-lo em paralelo (asyncio.gather) ou juntá-lo ao stdout (stderr=STDOUT) é o que torna as falhas</text>
+    <text x="16" y="208" font-size="10.5" opacity="0.75">diagnosticáveis — e elimina um deadlock latente quando o filho escreve mais do que o buffer do pipe.</text>
+  </g>
+</svg>
+<figcaption><b>Figura 7 — Defeito 1 e a sua correção.</b> O ciclo de leitura nunca termina no EOF,
+por isso um filho morto transforma-se num ciclo infinito em vez de numa execução falhada. A
+alteração são três linhas.</figcaption>
+</figure>
+
+<div class="tbl">
+<table>
+  <thead><tr><th>#</th><th>Defeito</th><th>Onde</th><th>Efeito</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>O ciclo de leitura não termina no EOF <span class="tag high">alto</span></td>
+        <td><code>DltPipeline.py:525</code></td><td>100% de CPU para sempre em qualquer falha</td></tr>
+    <tr><td>2</td><td><code>stderr</code> ligado, nunca drenado <span class="tag high">alto</span></td>
+        <td><code>DltPipeline.py:518</code></td><td>causa da falha descartada; deadlock latente</td></tr>
+    <tr><td>3</td><td>O template rebenta no seu próprio <code>except</code></td>
+        <td>ficheiro gerado, ~linha 104</td><td><code>UnboundLocalError</code> mascara o erro real</td></tr>
+    <tr><td>4</td><td>Lança <code>'python'</code>, não <code>sys.executable</code></td>
+        <td><code>DltPipeline.py:518</code></td><td>interpretador errado quando o PATH difere</td></tr>
+    <tr><td>5</td><td><code>_get_conn</code> sem <code>@staticmethod</code></td>
+        <td><code>log_storage.py:14</code></td><td>4 endpoints de diagnóstico devolvem 500</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="improvements">Melhorias</h2>
+
+<h3>Tornar as falhas visíveis <span class="tag high">maior valor</span></h3>
+<p>Os defeitos 1 e 2 são toda a história da depurabilidade. Enquanto uma pipeline falhada não
+reportar <em>falhou</em>, com o stderr do filho anexado, cada incidente começa como uma
+investigação em vez de uma consulta. Tudo o resto nesta lista vale menos do que estes dois.</p>
+
+<h3>Dar um protocolo a sério ao ciclo de execução</h3>
+<p>O stdout transporta hoje output de log para humanos e linhas de controlo para máquinas,
+distinguidas por prefixos de texto e interpretadas com <code>startswith</code>. Uma quebra de linha
+no nome de uma tabela, ou uma mensagem de erro que por acaso comece por <code>DATA=</code>, seriam
+mal lidas. Emitir um objeto JSON por linha num descritor de ficheiro dedicado — deixando os logs no
+stdout — removeria a ambiguidade e tornaria explícito o contrato do filho.</p>
+
+<h3>Corrigir a race condition da ligação de workspace</h3>
+<p>O <code>DuckdbUtil.get_workspace_db_instance</code> decide quem abre a base usando um contador
+em vez da instância:</p>
+<pre><code>DuckdbUtil.dltdbinstance_count += 1
+if DuckdbUtil.dltdbinstance_count == 1:
+    DuckdbUtil.dltdbinstance = duckdb.connect(workspacedb)
+return DuckdbUtil.dltdbinstance   # pode ainda ser None para o segundo chamador</code></pre>
+<p>A thread do scheduler arranca antes de o <code>DuckDBCache.connect()</code> correr na main
+thread, por isso ambas competem. Quem perde vê <code>count == 2</code> e recebe <code>None</code>.
+Commits recentes adicionaram guardas <code>if … == None: return</code> nos pontos de chamada, o que
+evita o crash mas faz o agendamento falhar em silêncio. Um <code>threading.Lock</code> e um teste
+sobre a instância — não sobre o contador — corrige a causa.</p>
+
+<h3>Separar o scheduler do processo web</h3>
+<p>O scheduler é uma thread dentro do processo Flask, e o lock exclusivo do DuckDB significa que
+esse processo não pode ser replicado. Isto acopla três coisas com ciclos de vida diferentes: servir
+HTTP, agendar, e executar pipelines. É também por isso que os quatro nós do target
+<code>prod</code> são discutíveis — competiriam pela mesma base de workspace. Separar o scheduler
+para o seu próprio processo, com o estado de workspace numa base de dados servida, é a alteração
+que permitiria escalar a camada web.</p>
+
+<h3>Tornar o UI independente do host</h3>
+<p>O <code>ui/config/settings/dev-https.json</code> tem <code>https://localhost:8443</code> fixo.
+Está correto para o <code>make dev</code>, mas errado para o novo target <code>make stage</code>,
+que serve pelo IP da máquina na rede local — um browser noutro dispositivo resolveria
+<code>localhost</code> para si próprio. Derivar o URL base de <code>window.location</code> faria um
+só perfil servir os dois casos.</p>
+
+<h3>Adotar um <code>.gitattributes</code></h3>
+<p>O repositório não tem <code>.gitattributes</code>, por isso os finais de linha dependem do
+<code>core.autocrlf</code> de cada programador. Um checkout em Windows produz ficheiros CRLF contra
+um índice LF; mover esse checkout para Linux faz cada ficheiro versionado aparecer como modificado.
+Fixar <code>* text=auto eol=lf</code> — e <code>Makefile text eol=lf</code> em particular, já que um
+Makefile com CRLF não funciona em Linux — elimina uma classe de diffs confusos.</p>
+
+<h3>Pontos mais pequenos</h3>
+<ul>
+  <li><strong>Endpoint de saúde.</strong> Não há uma verificação de vida barata; o
+      <code>/api/user</code> exige token e toca na base de dados.</li>
+  <li><strong>O <code>make clean</code> bloqueia no sudo.</strong> O
+      <code>sudo pkill -f "nginx"</code> fica à espera de password com o prompt redirecionado para
+      <code>/dev/null</code>. Usar <code>sudo -n</code> para falhar depressa.</li>
+  <li><strong>Flag morta.</strong> O Makefile passa <code>--no-reload</code> aos nós secundários,
+      mas o <code>app.py</code> nunca lê o <code>sys.argv</code>. Ou se implementa, ou se remove; o
+      <code>USE_RELOADER</code> já cobre a necessidade.</li>
+  <li><strong>Requirements desatualizados.</strong> <code>dlt[mysql]</code> e
+      <code>dlt[oracle]</code> não são extras reais do <code>dlt==1.10.0</code> e são ignorados em
+      silêncio na instalação.</li>
+  <li><strong>Cobertura de testes.</strong> O <code>backend/tests/</code> é referido no
+      <code>.gitignore</code>, mas não existe suite de testes na árvore.</li>
+</ul>
+
+<div class="note">
+<p><strong>Como ler esta lista.</strong> O primeiro ponto vale mais do que todos os outros juntos.
+Os arquiteturais (separar o scheduler, o protocolo) são reais mas só compensam quando o produto
+precisar de escalar para lá de uma máquina; o resto é barato.</p>
+</div>
+
+</main>
+</div>
+</body>
+</html>

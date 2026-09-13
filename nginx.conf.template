@@ -70,4 +70,21 @@ http {
             try_files $uri =404;
         }
     }
+    # ================================================================
+    # PROJECT DOCUMENTATION
+    # Static, plain HTTP, no backend behind it. Same nginx instance as
+    # the app, so `make dev` brings both up together.
+    # ================================================================
+    server {
+        listen {{DOCS_PORT}};
+        listen [::]:{{DOCS_PORT}};
+        server_name _;
+
+        root ./docs-site;
+        index index.html;
+
+        location / {
+            try_files $uri $uri/ =404;
+        }
+    }
 }

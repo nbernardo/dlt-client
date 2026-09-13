@@ -47,6 +47,7 @@ dev: certs
 	     -e 's|{{CERT}}|./dev-certs/devcert.crt|g' \
 	     -e 's|{{KEY}}|./dev-certs/devcert.key|g' \
 		 -e 's|{{HOST_IP}}|127.0.0.1|g' \
+		 -e 's|{{DOCS_PORT}}|8181|g' \
 	     nginx.conf.template > nginx.conf
 	@echo "🚀 Starting Symmetrical Local Development Cluster..."
 	@nginx -c $$(pwd)/nginx.conf -p $$(pwd); \
@@ -63,6 +64,7 @@ stage: certs
 	     -e 's|{{CERT}}|./dev-certs/devcert.crt|g' \
 	     -e 's|{{KEY}}|./dev-certs/devcert.key|g' \
 		 -e 's|{{HOST_IP}}|$(IP_ADDR)|g' \
+		 -e 's|{{DOCS_PORT}}|8181|g' \
 	     nginx.conf.template > nginx.conf
 	@echo "🚀 Starting Symmetrical Local Development Cluster..."
 	@nginx -c $$(pwd)/nginx.conf -p $$(pwd); \
@@ -79,6 +81,7 @@ prod: certs
 	     -e 's|{{CERT}}|/etc/letsencrypt/live/://example.com|g' \
 	     -e 's|{{KEY}}|/etc/letsencrypt/live/://example.com|g' \
 		 -e 's|{{HOST_IP}}|$(IP_ADDR)|g' \
+		 -e 's|{{DOCS_PORT}}|8181|g' \
 	     nginx.conf.template > nginx.conf
 	@echo "🚀 Starting Symmetrical Production Server Ingestion Engine..."
 	@sudo nginx -c $$(pwd)/nginx.conf -p $$(pwd); \
