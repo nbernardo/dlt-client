@@ -165,7 +165,23 @@ export const stillRoutesMap = {
             DataQualityDeclaration: {
                 path: "app/components/declaration/quality",
                 url: "/data-quality-declaration"
-            }
+            },
+            SourceMapper: {
+                path: "app/components/node-types/source-map",
+                url: "/source-mapper"
+            },
+            FileOutput: {
+                path: "app/components/node-types/file-output",
+                url: "/file-output"
+            },
+            OperationsDisplay: {
+                path: "app/components/operations",
+                url: "/display-operations"
+            },
+            TimerNode: {
+                path: "app/components/node-types/timer",
+                url: "/timer-node"
+            },
         },
         lazyInitial: {}
     }

@@ -29,6 +29,7 @@ import asyncio
 from utils.metastore.PipelineDWPhaseRunner import PipelineDWPhaseRunner
 from utils.pipeline.PipelinesHelper import send_success_email
 from utils.metastore.PipelineTrigger import PipelineTrigger
+from node_mapper.SourceMapper import SourceMapper
 
 root_dir = str(Path(__file__).parent.parent.parent)
 destinations_dir = f'{str(Path(__file__).parent.parent.parent.parent)}/destinations/pipeline'
@@ -73,6 +74,14 @@ class DltPipeline:
 
 
     def create_v1(self, file_path, file_name, data, context: RequestContext = None) -> Dict[str,str]:
+        if context.pipeline_metadata.dest_dw_name == SourceMapper.operational:
+            # In case it's operational flow it does not create the DltPipeline file
+            MetaStore.persist_pipeline_metadata(
+                context.transaction_namespace, context.pipeline_name, 
+                { **vars(context.operational_metadata), **vars(context.pipeline_metadata) }, 
+                None, '', None, {}
+            )
+            return { 'status': len(context.operational_metadata.step_error.keys()) < 1, 'message': 'Pipeline created successfully' }
         try:
             check_invalid_code(data)
         except RuntimeError as err:
@@ -117,7 +126,15 @@ class DltPipeline:
             return { 'status': True, 'message': 'Pipeline created successfully' }
 
 
-    def save_diagram(self, diagrm_path, file_name, content, pipeline_lbl, is_update: bool|str = None, write_log = True):
+    def save_diagram(
+            self, diagrm_path, file_name, 
+            content, pipeline_lbl, 
+            is_update: bool|str = None, write_log = True,
+            is_operaitional = False):
+        
+        if is_operaitional:
+            # In case it's operational flow it does not create the DltPipeline file
+            return
         """ Save pipeline diagram. """
         # Create the pipeline Diagram code
         pipeline_code = { 'content': content, 'pipeline_lbl': pipeline_lbl }
@@ -425,11 +442,16 @@ class DltPipeline:
     job_refs = {}
 
     @staticmethod
-    def run_pipeline_job_sync(file_path, namespace, lead_pipeline=None, exec_id=None, sched_time=None, user=None):
+    def run_pipeline_job_sync(file_path: str, namespace, lead_pipeline=None, exec_id=None, sched_time=None, user=None):
         
+        if file_path.startswith(SourceMapper.operational):
+            from services.pipeline.OperationPipeline import OperationPipeline
+            OperationPipeline.run_pipeline_job_sync(file_path, namespace, lead_pipeline, exec_id, sched_time, user)
+            return
+
         if sched_time:
             ppline_name = file_path.split('/')[1]
-            tag_name = f'{namespace}_{ppline_name}_{sched_time.replace(':','')}'
+            tag_name = f'{namespace}_{ppline_name}_{str(sched_time).replace(':','')}'
             fl = f'{destinations_dir}/{file_path}'
             # Prevent the job from running and clear the schedule
             if os.path.exists(f'{fl}__archived__.py'):
@@ -739,12 +761,19 @@ class DltPipeline:
         if is_paused != 'paused':
             Workspace.schedule_pipeline_job(namespace, ppline)
         else:
+            from node_mapper.SourceMapper import SourceMapper
             file_path = f'{namespace}/{ppline}'
-            if (file_path in Workspace.schedule_jobs): del Workspace.schedule_jobs[file_path]
+            
+            if (file_path in Workspace.schedule_jobs): 
+                del Workspace.schedule_jobs[file_path]
+
+            if (f'{SourceMapper.operational}/{file_path}' in Workspace.schedule_jobs): 
+                del Workspace.schedule_jobs[f'{SourceMapper.operational}/{file_path}']
+
             schedules = Workspace.get_ppline_schedule(namespace, ppline)
             
             for sched in schedules:
-                tag_name = f'{namespace}_{ppline}_{sched['time'].replace(':','')}'
+                tag_name = f'{namespace}_{ppline}_{str(sched['time']).replace(':','')}'
                 if schedule.get_jobs(tag_name):
                     schedule.clear(tag_name)
 

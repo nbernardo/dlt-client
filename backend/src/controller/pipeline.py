@@ -13,6 +13,7 @@ from utils.metastore.PipelineMedatata import PipelineMedatata
 from controller.file_upload import format_size
 import logging
 from services.workspace.Workspace import Workspace
+from node_mapper.SourceMapper import SourceMapper
 
 escape_component_field = ['context', 'component_id','template']
 pipeline = Blueprint('pipeline', __name__)
@@ -77,6 +78,7 @@ def create():
         return result
     else:
         return create_new_ppline(fst_connection, pipeline_name, payload, duckdb_path, context)
+
 
 def parse_first_node(connections, node_params, is_cloud_bucket_req, sql_destinations):
 
@@ -144,11 +146,14 @@ def create_new_ppline(fst_connection,
 
     try:
         result = pipeline_instance.create_v1(ppline_path, pipeline_name, template, context)
-        if(result['status'] == True):
-            pipeline_instance.save_diagram(diagrm_path, pipeline_name, payload['drawflow'], pipeline_lbl)
+        if(result['status'] == True and not(context.pipeline_metadata.dest_dw_name == SourceMapper.operational)):
+            is_operational = context.pipeline_metadata.dest_dw_name == SourceMapper.operational
+            pipeline_instance.save_diagram(diagrm_path, pipeline_name, payload['drawflow'], pipeline_lbl, is_operational)
         
         if result['status'] is False: 
             success, message = False, result['message'] 
+            if(len(context.operational_metadata.step_error.keys()) > 0):
+                return { 'error': True, 'result': context.operational_metadata.step_error.values()[0] }
 
         return { 'error': not(success), 'result': 'Pipeline created successfully' }
     except Exception as err:
@@ -203,7 +208,8 @@ def create_new_version_ppline(fst_connection,
         success = True
         result = pipeline_instance.create_v1(ppline_path, pipeline_name, template, context)
         if(result['status'] == True):
-            pipeline_instance.save_diagram(diagrm_path, pipeline_name, payload['drawflow'], pipeline_lbl, True, False)
+            is_operational = context.pipeline_metadata.dest_dw_name == SourceMapper.operational
+            pipeline_instance.save_diagram(diagrm_path, pipeline_name, payload['drawflow'], pipeline_lbl, True, False, is_operational)
         
         if result['status'] is False: 
             logging.error('Error while creating new pipeline version: ', str(result['message']))
@@ -551,13 +557,25 @@ def add_pipeline_trigger(namespace):
     except Exception as err:
         return { 'error': True, 'result': f'Error while adding/updating pipeline trigger - {str(err)}' }
 
-   
+
 @pipeline.route('/ppline/diagram/<namespace>/<filename>', methods=['GET'])
 def read_diagram_content(namespace, filename):
 
    try:
         file_path = BasePipeline.folder+'/code/'+namespace+'/'+filename+'.json'
-        pipeline_code, datasource_details = DltPipeline.read_pipeline(file_path, namespace)
+        pipeline_code, datasource_details = {}, {}
+
+        if (os.path.exists(file_path)):
+            pipeline_code, datasource_details = DltPipeline.read_pipeline(file_path, namespace)
+        else:
+            from services.admin.DataFlowService import DataFlowService
+            from utils.pipeline.PipelinesHelper import parse_drawflow_string
+            import json
+            result = DataFlowService.get_data_flow(namespace, filename)
+            datasource_details, node_string = {}, json.loads(result['result'][0][2])
+
+            pipeline_code  = { 'content': { 'Home': { 'data': parse_drawflow_string(node_string) } } } 
+
         return { 'pipelineCode': pipeline_code , 'dbDetails': datasource_details }
    
    except FileNotFoundError as err:
@@ -704,6 +722,11 @@ def retire_pipeline(namespace, pipeline):
         if os.path.exists(f'{file_path}/{pipeline}__toschedule__.py'):
             os.rename(f'{file_path}/{pipeline}__toschedule__.py', f'{file_path}/{pipeline}__archived__.py')
             Workspace.del_ppline_schedule(namespace, pipeline, archive=True)
+        else:
+            from services.admin.DataFlowService import DataFlowService
+            DataFlowService.update_data_flow(namespace,'archived',pipeline)
+            Workspace.del_ppline_schedule(namespace, pipeline, archive=True)
+
         return { 'error': False, 'result': f'{pipeline} pipeline archived successfully' }
     except Exception as err:
         return { 'error': True, 'result': str(err) }

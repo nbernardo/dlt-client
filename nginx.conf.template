@@ -22,8 +22,8 @@ http {
 
     upstream backend_cluster {
         ip_hash;
-        server {{HOST_IP}}:8001;
-        server {{HOST_IP}}:8002;
+        server {{HOST_IP}}:{{PORT1}};
+        server {{HOST_IP}}:{{PORT2}};
     }
 
     server {
