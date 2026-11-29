@@ -104,7 +104,7 @@ class DataFlowService:
     @staticmethod
     def get_data_flow(namespace, pipeline_name = None, status = None) -> dict:
 
-        query = "SELECT DISTINCT(pipeline), node_connections, node_list FROM operational_pipeline WHERE namespace = %s"
+        query = "SELECT DISTINCT(pipeline), node_connections, node_list, 0, source_type FROM operational_pipeline WHERE namespace = %s"
         params = [namespace]
                 
         if(pipeline_name):

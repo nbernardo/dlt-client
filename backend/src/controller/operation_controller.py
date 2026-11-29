@@ -71,12 +71,34 @@ def receive_file(namespace = None, hook_endpoint = None):
     if(request.authorization):
         auth = request.authorization.parameters
         creds = { "user": auth.get('username'), "pass": auth.get('password') }
-        
-    else:
+
+    payload = request.get_json()  
+    if(not(request.authorization) and not('file_path' in payload)):
         return jsonify({ 'status': 'error', 'message': f'User credentials (user and/or password) are missing' }), 400
     
+    if('file_path' in payload):
+        pipeline = payload.get('pipeline')
+        _namespace = payload.get('namespace')
+        #file_path = payload.get('file_path')
+        pipeline_details = DataFlowService.get_data_flow(_namespace, pipeline)
+
+        if(len(pipeline_details.get('result')) < 1):
+            return jsonify({ 'status': 'error', 'message': f'Pipeline "{pipeline}" specified for the folder listener does not exist' }), 400
+
+        handle_pipeline_nodes_process(pipeline_details, namespace)
+
+        return
+
     if "file" not in request.files:
         return jsonify({"error": "No 'file' part in request"}), 400
+
+    result = process_hook_operation_pipeline(namespace, hook_endpoint, creds)
+
+    return jsonify({'status': 'ok', 'filename': result}), 200
+
+
+
+def process_hook_operation_pipeline(namespace, hook_endpoint, creds = {}):
 
     pipeline_details, context = None, None
     if namespace and hook_endpoint:
@@ -103,16 +125,24 @@ def receive_file(namespace = None, hook_endpoint = None):
 
         dest_path = os.path.join(file_dir, uploaded_file.filename)
         uploaded_file.save(dest_path)
-        
-        source_type_slice = pipeline_details.get('result')[0][4].split('-')
-        context = prepare_context(pipeline_details, namespace)
-        context.operational_metadata.input_file = dest_path
-        context.operational_metadata.source_type = source_type_slice[1].lower() if len(source_type_slice) > 1 else str(source_type_slice).lower()
+        handle_pipeline_nodes_process(pipeline_details, namespace, dest_path, uploaded_file)
 
-        logger = DltPipeline.get_pipeline_logger(context)
-        context.operational_metadata.logger = logger
+        return uploaded_file.filename
+    
+
+def handle_pipeline_nodes_process(pipeline_details, namespace, dest_path = None, uploaded_file = None):
+
+    source_type_slice = pipeline_details.get('result')[0][4].split('-')
+    context = prepare_context(pipeline_details, namespace)
+    context.operational_metadata.source_type = source_type_slice[1].lower() if len(source_type_slice) > 1 else str(source_type_slice).lower()
+    context.operational_metadata.transaction = True
+    
+    if(dest_path): context.operational_metadata.input_file = dest_path
+
+    logger = DltPipeline.get_pipeline_logger(context)
+    context.operational_metadata.logger = logger
+
+    if(uploaded_file):
         handle_pipeline_log(f"[FILE RECEIVED] Saved '{uploaded_file.filename}' to '{dest_path}'", logger, False)
 
-        parse_node(context.connections, context.node_params, {}, context, [])
-
-    return jsonify({'status': 'ok', 'filename': uploaded_file.filename}), 200
+    parse_node(context.connections, context.node_params, {}, context, [])

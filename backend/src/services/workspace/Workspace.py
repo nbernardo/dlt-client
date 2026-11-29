@@ -677,7 +677,8 @@ class Workspace:
         settings = payload['settings']
 
         if settings.get('type') == 'bucket-hook':
-            Workspace.handle_hook_listener_sched(settings.get('bucketUrl'))
+            Workspace.handle_hook_listener_sched(settings.get('bucketUrl'), namespace, ppline_name)
+            Workspace.create_ppline_schedule(ppline_name, json.dumps(settings), namespace, 'FolderListen', None, None)
             return
 
         _type, periodicity, time = settings['type'], settings['periodicity'], settings.get('time')
@@ -763,9 +764,9 @@ class Workspace:
             return {'error': True, 'type': 'UNEXPECTED_ERROR', 'message': f"Unexpected error: {str(err)}"}
 
     
-    def handle_hook_listener_sched(folder_path):
-        from utils.pipeline.ListenFolderHandler import watch_folder
-        watch_folder(folder_path)
+    def handle_hook_listener_sched(folder_path, namespace, pipeline):
+        from utils.pipeline.ListenFolderHandler import start_watch_for_pipeline
+        start_watch_for_pipeline(folder_path, namespace, pipeline)
 
 
     @staticmethod
@@ -925,7 +926,12 @@ class Workspace:
                 file_path = f'{_namespace}/{ppline_name}'
                 tag_name = f'{_namespace}_{ppline_name}_{str(time).replace(':','')}'
                 
-                if(json.loads(sched.get('schedule_settings', {})).get('operational') == True): 
+                settings = json.loads(sched.get('schedule_settings', {}))
+                if(settings.get('operational') == True): 
+                    if(settings.get('type')):
+                        Workspace.handle_hook_listener_sched(settings.get('bucketUrl'), _namespace, ppline_name)
+                        continue
+                    
                     from node_mapper.SourceMapper import SourceMapper
                     file_path = f'{SourceMapper.operational}/{file_path}'
 

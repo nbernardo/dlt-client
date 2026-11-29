@@ -28,6 +28,9 @@ class Bucket(TemplateNodeType):
             self.template_type = 'non_database_source'
             
             if data.get('operational'):
+                if context.operational_metadata.transaction == True:
+                    return
+                
                 context.operational_metadata.source_type = OperationalPipelineMetadata.HOOK_TYPE.lower()
                 self.source_backet_listener(data, context)
                 context.operational_metadata.timer['type'] = 'bucket-hook'
