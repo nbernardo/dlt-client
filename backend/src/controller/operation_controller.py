@@ -85,9 +85,8 @@ def receive_file(namespace = None, hook_endpoint = None):
         if(len(pipeline_details.get('result')) < 1):
             return jsonify({ 'status': 'error', 'message': f'Pipeline "{pipeline}" specified for the folder listener does not exist' }), 400
 
-        handle_pipeline_nodes_process(pipeline_details, namespace)
-
-        return
+        handle_pipeline_nodes_process(pipeline_details, _namespace, input_file=payload.get('file_path'))
+        return jsonify({ 'status': 'ok' }), 200
 
     if "file" not in request.files:
         return jsonify({"error": "No 'file' part in request"}), 400
@@ -130,19 +129,19 @@ def process_hook_operation_pipeline(namespace, hook_endpoint, creds = {}):
         return uploaded_file.filename
     
 
-def handle_pipeline_nodes_process(pipeline_details, namespace, dest_path = None, uploaded_file = None):
+def handle_pipeline_nodes_process(pipeline_details, namespace, input_file = None, uploaded_file = None):
 
     source_type_slice = pipeline_details.get('result')[0][4].split('-')
     context = prepare_context(pipeline_details, namespace)
     context.operational_metadata.source_type = source_type_slice[1].lower() if len(source_type_slice) > 1 else str(source_type_slice).lower()
     context.operational_metadata.transaction = True
     
-    if(dest_path): context.operational_metadata.input_file = dest_path
+    if(input_file): context.operational_metadata.input_file = input_file
 
     logger = DltPipeline.get_pipeline_logger(context)
     context.operational_metadata.logger = logger
 
     if(uploaded_file):
-        handle_pipeline_log(f"[FILE RECEIVED] Saved '{uploaded_file.filename}' to '{dest_path}'", logger, False)
+        handle_pipeline_log(f"[FILE RECEIVED] Saved '{uploaded_file.filename}' to '{input_file}'", logger, False)
 
     parse_node(context.connections, context.node_params, {}, context, [])

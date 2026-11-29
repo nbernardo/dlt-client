@@ -29,6 +29,10 @@ class Bucket(TemplateNodeType):
             
             if data.get('operational'):
                 if context.operational_metadata.transaction == True:
+                    if context.operational_metadata.input_file and \
+                        str(context.operational_metadata.input_file or '').endswith('.json'):
+
+                        context.operational_metadata.output_file = context.operational_metadata.input_file
                     return
                 
                 context.operational_metadata.source_type = OperationalPipelineMetadata.HOOK_TYPE.lower()

@@ -26,10 +26,12 @@ class DatabaseOutput(TemplateNodeType):
         if context.operational_metadata.source_type == \
             OperationalPipelineMetadata.HOOK_TYPE.lower():
             if context.operational_metadata.transaction == True:
+                
+                if not(context.operational_metadata.output_file):
+                    return #
 
                 logger = context.operational_metadata.logger
                 context.success_emitted = True
-                handle_pipeline_log(f'pipeline.success.conclusion', logger)
 
                 pipeline_name = context.pipeline_name
                 namespace = context.transaction_namespace
@@ -39,6 +41,7 @@ class DatabaseOutput(TemplateNodeType):
                 self.json_to_database(pipeline_name, namespace, connection_name, source_file, data['destTable'])
 
                 context.transaction_trace[data['componentId']] = True
+                handle_pipeline_log(f'pipeline.success.conclusion', logger)
                 ...
             else:
                 if len(context.operational_metadata.timer.keys()) > 0:
