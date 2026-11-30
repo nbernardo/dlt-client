@@ -72,7 +72,8 @@ export class Bucket extends AbstractNode {
 	stOnRender(data) {
 		const { 
 			nodeId, isImport, bucketUrl, filePattern, primaryKey, metadata,
-			bucketFileSource, aiGenerated, url, file, connectionName
+			bucketFileSource, aiGenerated, url, file, connectionName, 
+			readFileType, listenFolderPath, operational, listenFolderPattern
 		} = data;
 
 		this.nodeId = nodeId;
@@ -83,7 +84,7 @@ export class Bucket extends AbstractNode {
 		if(primaryKey) this.sourcePrimaryKey = primaryKey;
 		if(bucketFileSource) this.bucketFileSource = bucketFileSource;
 
-		this.importFields = { bucketUrl, url, filePattern, file, connectionName, metadata };
+		this.importFields = { bucketUrl, url, filePattern, file, connectionName, metadata, readFileType, listenFolderPath, operational, listenFolderPattern };
 		this.aiGenerated = aiGenerated;
 
 		setTimeout(() => this.showMoreFileOptions = true, 5000);
@@ -160,6 +161,14 @@ export class Bucket extends AbstractNode {
 			data['readFileType'] = this.filePattern.value.split('.').slice(-1);
 			this.bucketUrl = this.bucketFileSource.value;
 			this.selectedFilePattern = this.filePattern.value;
+
+			if(String(this.importFields?.readFileType).toLowerCase() === FOLDER_LSTN.toLowerCase()){
+				this.folderListener	= true;
+				this.listenFolderPath = this.importFields?.listenFolderPath;
+				this.listenFolderPattern = this.importFields?.listenFolderPattern;
+				if(this.importFields?.operational)
+					document.querySelector(`.${this.cmpInternalId} .pollingInput`).checked = true;
+			}
 		}
 	}
 

@@ -40,6 +40,12 @@ export class FormatConvertion extends AbstractNode {
 	async stAfterInit(){
 		if(this.importData?.isImport){	
 			this.notifyReadiness();
+			setTimeout(() => {
+				this.sourceType = this.importData.sourceType;
+				this.targetType = this.importData.targetType;
+				document.querySelector(`.${this.cmpInternalId} .sourceType`).value = this.importData.sourceType;
+				document.querySelector(`.${this.cmpInternalId} .targetType`).value = this.importData.targetType;
+			});
 		}
 	}
 

@@ -34,7 +34,8 @@
 						>
 					<option each="item" value="{item.name}">{item.name}</option>
 				</select>
-				<p class="label-name"><b>Incoming data:</b> <label style="word-wrap: anywhere;">
+				<p class="label-name incomingDataInput">
+					<b>Incoming data:</b> <label style="word-wrap: anywhere;">
 					<input type="checkbox" onclick="component.onCheck(this.checked)" style="width: fit-content; height: fit-content;"></label>
 				</p>
 				<span (showIf)="self.isIncomingData">

@@ -55,7 +55,7 @@ export class InputAPI extends AbstractNode {
 	async stAfterInit(){
 
 		this.selectedSecret.onChange(value => {
-			if(value.trim() === '') return;
+			if(value && (value || '').trim() === '') return;
 			const selectedSecret = this.secretsList.value.find(obj => obj.name === value);
 			
 			WorkSpaceController.getNode(this.nodeId).data['connectionName'] = value;
@@ -82,6 +82,7 @@ export class InputAPI extends AbstractNode {
 				if(['',null,undefined].includes(this.secretsList.value)) 
 					this.secretsList = await WorkspaceService.listSecrets(2);
 				delete WorkSpaceController.getNode(this.nodeId).data['hookEndpoint'];
+				this.currentHookValue = null;
 			}
 			this.showLoading = false;
 
@@ -95,6 +96,15 @@ export class InputAPI extends AbstractNode {
 
 		if(this.importData?.isImport){	
 			this.notifyReadiness();
+
+			if(this.importData?.hookEndpoint && this.importData?.hookEndpoint !== ''){
+				this.apiType = 'Hook';
+				this.selectedApiType = 'Hook';
+				const { pass = '', user = '' } = this.importData?.creds;
+				this.hookEndpoint = this.importData.hookEndpoint;
+				this.hookUserName = user, this.hookPassword = pass
+			}
+
 			this.host = this.importData.baseUrl;
 			this.selectedSecret = this.importData.connectionName;
 			const selectedSecret = this.secretsList.value.find(obj => obj.name === this.selectedSecret.value);

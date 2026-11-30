@@ -54,12 +54,12 @@ export class DatabaseOutput extends AbstractNode {
 	/** The id will be passed when instantiating SqlDBComponent dinamically through
 	 * the Component.new(type, param) where for para nodeId will be passed */
 	stOnRender(data){				
-		const { nodeId, isImport, database, dbengine, outDBconnectionName, connectionName, databaseName, host, aiGenerated } = data;
+		const { nodeId, isImport, database, dbengine, outDBconnectionName, connectionName, databaseName, host, aiGenerated, destTable } = data;
 		
 		this.nodeId = nodeId;
 		this.isImport = isImport;
 		this.aiGenerated = aiGenerated;
-		this.importFields = { database, dbengine, outDBconnectionName, databaseName, host, dbengine, connectionName };
+		this.importFields = { database, dbengine, outDBconnectionName, databaseName, host, dbengine, connectionName, destTable };
 		if(data?.host) this.importFields.host = data.host;
 	}
 
@@ -78,6 +78,12 @@ export class DatabaseOutput extends AbstractNode {
 			WorkSpaceController.getNode(this.nodeId).data['databaseName'] = this.importFields.databaseName;
 			WorkSpaceController.getNode(this.nodeId).data['host'] = this.importFields.host;
 			WorkSpaceController.getNode(this.nodeId).data['dbengine'] = this.importFields.dbengine;
+
+			if(this.importFields?.destTable && this.importFields.destTable !== ''){
+				this.destTable = this.importFields?.destTable;
+				document.querySelector(`.${this.cmpInternalId} .incomingDataInput input`).checked = true;
+				this.isIncomingData = true;
+			}
 		}
 		this.setupOnChangeListen();
 		if(this.aiGenerated) this.handleAiGenerated();
