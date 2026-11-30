@@ -50,7 +50,8 @@ class DatabaseOutput(TemplateNodeType):
 
                     from services.workspace.Workspace import Workspace
                     settings = { 'settings': { **settings, **timer_settings } }
-                    Workspace.handle_pipeline_schedule(settings, context.user, context.pipeline_name)
+                    polling = context.operational_metadata.timer.get('polling')
+                    Workspace.handle_pipeline_schedule(settings, context.user, context.pipeline_name, polling)
                 ...
             context.emit_ppsuccess()
             return
