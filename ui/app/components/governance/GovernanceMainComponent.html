@@ -123,7 +123,7 @@
 					<div style="display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start;">
 						
 						<!-- LEFT PANEL: CONNECTION & FIELD SELECTION CONTROLS -->
-						<div style="background: #ffffff; border: 1px solid #d1cec7; border-radius: 4px; padding: 16px; display: flex; flex-direction: column; gap: 14px;">
+						<div style="background: #ffffff; border: 1px solid #d1cec7; border-radius: 4px; padding: 16px; display: flex; flex-direction: column; gap: 14px; height: 84.2vh !important; overflow-y: scroll;">
 							<h3 style="margin-top:0; border-bottom: 2px solid #1A3D5C; padding-bottom:8px; color:#1A3D5C; font-size: 15px;">
 								<i class="ti ti-link"></i> Custom Origin Mapping
 							</h3>
@@ -152,6 +152,18 @@
 							<div style="border-top: 1px dashed #ddd; padding-top: 12px; display: flex; flex-direction: column; gap: 6px;">
 								<label style="font-size:11px; font-weight:bold; color:#444;">Relationships (one &rarr; many)</label>
 								<div id="custom-relationships"></div>
+							</div>
+
+							<!-- FILTERS (WHERE conditions of the generated queries) -->
+							<div style="border-top: 1px dashed #ddd; padding-top: 12px; display: flex; flex-direction: column; gap: 6px;">
+								<label style="font-size:11px; font-weight:bold; color:#444;">Filters</label>
+								<div id="custom-filters"></div>
+							</div>
+
+							<!-- INCREMENTAL LOADING (skip the rows already read by the previous run) -->
+							<div style="border-top: 1px dashed #ddd; padding-top: 12px; display: flex; flex-direction: column; gap: 6px;">
+								<label style="font-size:11px; font-weight:bold; color:#444;">Incremental loading</label>
+								<div id="custom-incremental"></div>
 							</div>
 						</div>
 	
@@ -317,7 +329,7 @@
 	}
 
 	/* Custom mapping: tables picker + relationships */
-	#custom-tables-picker input[type="text"], .cm-rel-form select {
+	#custom-tables-picker input[type="text"], .cm-rel-form select, .cm-rel-form input[type="text"] {
 		width:100%; padding:6px; border:1px solid lightgray; border-radius:4px; font-size:12px; box-sizing:border-box;
 	}
 	.cm-actions { display:flex; gap:6px; margin:6px 0; }

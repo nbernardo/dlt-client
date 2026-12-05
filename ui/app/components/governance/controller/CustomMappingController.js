@@ -29,6 +29,14 @@ export class CustomMappingController extends BaseController {
   /** Also select the parent key of every join, so each child row can be grouped under its parent */
   includeJoinKeys = true;
 
+  /** Filter criteria: { table, column, operator, value, connector }; connector (AND/OR) joins it to the previous one */
+  filters = [];
+  filterDraft = { table: '', column: '', operator: '=', value: '', connector: 'AND' };
+  /** Incremental loading: rows whose field is not newer than the last run are skipped ({ table: '', column: '' } = off) */
+  incremental = { table: '', column: '' };
+  /** Query parameter that receives the date/time of the last run (null/empty = no incremental filter) */
+  incrementalParam = 'last_run_datetime';
+
   /** Visual (form) mode of the editor: another view over the same YAML */
   /** @type { CustomMappingFormController } */ formView;
 
@@ -38,91 +46,15 @@ export class CustomMappingController extends BaseController {
 
   /** Source XML (replace with the XML supplied for the template, or call loadXml(xml)) */
   xmlContent = `<?xml version="1.0" encoding="UTF-8"?>
-<MNDTImf:InputMandateFile xmlns:MNDTImf="urn:MNDTImf:xsd:$MPEMndt">
-  <MNDTImf:SndgInst>EXIAAOL0</MNDTImf:SndgInst>
-  <MNDTImf:RcvgInst>CCAAAOL0</MNDTImf:RcvgInst>
-  <MNDTImf:UltmtCdtrId>AO5900112233</MNDTImf:UltmtCdtrId>
-  <MNDTImf:FileRef>D202611100000010</MNDTImf:FileRef>
-  <MNDTImf:SrvcId>ADC</MNDTImf:SrvcId>
-  <MNDTImf:TstCode>T</MNDTImf:TstCode>
-  <MNDTImf:FType>IMF</MNDTImf:FType>
-  <MNDTImf:FDtTm>2026-11-10T10:50:01Z</MNDTImf:FDtTm>
-  <MNDTImf:Num009CAPBlk>1</MNDTImf:Num009CAPBlk>
-  <MNDTImf:Num009SAPBlk>0</MNDTImf:Num009SAPBlk>
-  <MNDTImf:Num012CAPBlk>0</MNDTImf:Num012CAPBlk>
-  <MNDTImf:Num012SAPBlk>0</MNDTImf:Num012SAPBlk>
-  <MNDTImf:Num010Blk>0</MNDTImf:Num010Blk>
-  <MNDTImf:Num011Blk>0</MNDTImf:Num011Blk>
-  <MNDTImf:Pain009CAP xmlns="urn:iso:std:iso:20022:tech:xsd:pain.009.001.05">
-    <GrpHdr>
-      <MsgId></MsgId>
-      <CreDtTm></CreDtTm>
-      <InstgAgt>
-        <FinInstnId>
-          <BICFI></BICFI>
-        </FinInstnId>
-      </InstgAgt>
-      <InstdAgt>
-        <FinInstnId>
-          <BICFI></BICFI>
-        </FinInstnId>
-      </InstdAgt>
-    </GrpHdr>
-
-    <Mndt>
-      <MndtId></MndtId>
-      <MndtReqId></MndtReqId>
-      <Tp>
-        <SvcLvl><Cd></Cd></SvcLvl>
-        <LclInstrm><Cd></Cd></LclInstrm>
-        <CtgyPurp><Cd></Cd></CtgyPurp>
-        <Clssfctn><Prtry></Prtry></Clssfctn>
-      </Tp>
-      <Ocrncs>
-        <SeqTp></SeqTp>
-        <Frqcy>
-          <PtInTm>
-            <Tp></Tp>
-            <PtInTm></PtInTm>
-          </PtInTm>
-        </Frqcy>
-        <FrstColltnDt></FrstColltnDt>
-
-      </Ocrncs>
-      <TrckgInd>true</TrckgInd>
-
-      <Cdtr>
-        <Nm>Timeboxed</Nm>
-        <Id><OrgId><Othr><Id></Id></Othr></OrgId></Id>
-      </Cdtr>
-      <CdtrAcct><Id><IBAN></IBAN></Id></CdtrAcct>
-      <CdtrAgt><FinInstnId><BICFI></BICFI></FinInstnId></CdtrAgt>
-      <Dbtr>
-        <Nm>Creditor Name</Nm>
-        <Id><OrgId><Othr><Id></Id></Othr></OrgId></Id>
-        <CtctDtls>
-          <MobNb></MobNb>
-          <EmailAdr></EmailAdr>
-          <Othr></Othr>
-        </CtctDtls>
-      </Dbtr>
-      <DbtrAcct><Id><IBAN></IBAN></Id></DbtrAcct>
-      <DbtrAgt><FinInstnId><BICFI></BICFI></FinInstnId></DbtrAgt>
-      <RfrdDoc>
-        <CdtrRef></CdtrRef>
-        <RltdDt></RltdDt>
-      </RfrdDoc>
-      <SplmtryData>
-        <Envlp>
-          <Img>
-            <FrntImg></FrntImg>
-          </Img>
-        </Envlp>
-      </SplmtryData>
-    </Mndt>
-
-  </MNDTImf:Pain009CAP>
-</MNDTImf:InputMandateFile>
+<transacaoes>
+  <transacao>
+    <idTracao></idTracao>
+    <operacao>
+      <nomeCliente></nomeCliente>
+      <conta></conta>
+    </operacao>
+  </transacao>
+</transacaoes>
 `;
 
   /** Derived from xmlContent in init() / loadXml() */
@@ -333,6 +265,9 @@ export class CustomMappingController extends BaseController {
       xmlConfig, yamlConfig, dataQuery: Object.values(this.buildSqlQueries())[0] || '',
       dataQueries: this.buildSqlQueries(), // one query per hierarchy (root table)
       allowedTables: [...this.allowedTables], relationships: this.relationships,
+      filters: this.filters, // [{ table, column, operator, value, connector }]
+      // the pipeline passes the date/time of its last run as this query parameter (null/empty = no filter)
+      incremental: this.getActiveIncremental() ? { ...this.getActiveIncremental(), param: this.incrementalParam } : null,
     };
     
     let result = await this.obj.serviceController.saveMappedTemplate(payload);
@@ -372,13 +307,20 @@ export class CustomMappingController extends BaseController {
     this.relationships = [];
     this.relDraft = this.emptyDraft();
     this.tableFilter = '';
+    this.filters = [];
+    this.filterDraft = this.emptyFilterDraft();
+    this.incremental = { table: '', column: '' };
   }
 
   /** Public: restore a saved selection. Call it after onConnectionChange() has finished for that connection. */
-  loadConfig({ allowedTables = [], relationships = [] } = {}) {
+  loadConfig({ allowedTables = [], relationships = [], filters = [], incremental = null } = {}) {
     this.allowedTables = new Set(allowedTables.filter(t => this.tableNames.includes(t)));
     this.relationships = relationships.filter(r => this.databaseSchema[r.parentTable] && this.databaseSchema[r.childTable]);
     this.relDraft = this.emptyDraft();
+    this.filters = filters.filter(f => this.databaseSchema[f.table]);
+    this.filterDraft = this.emptyFilterDraft();
+    this.incremental = incremental && this.databaseSchema[incremental.table]
+      ? { table: incremental.table, column: incremental.column || '' } : { table: '', column: '' };
     this.renderConfigPanels();
   }
 
@@ -441,10 +383,12 @@ export class CustomMappingController extends BaseController {
       });
     }
 
+    this.initQueryOptionPanels();
     this.renderConfigPanels();
   }
 
   renderConfigPanels() {
+    this.renderQueryOptionPanels();
     this.renderTableList();
     this.renderRelationshipForm();
     this.renderRelationshipList();
@@ -486,6 +430,7 @@ export class CustomMappingController extends BaseController {
     this.renderTableList();
     this.renderRelationshipForm();
     this.renderRelationshipList(); // relationships whose tables are not selected show as inactive
+    this.renderQueryOptionPanels();
   }
 
   renderRelationshipForm() {
@@ -553,6 +498,298 @@ export class CustomMappingController extends BaseController {
     this.relationships.splice(index, 1);
     this.renderRelationshipList();
     this.logSqlQueries();
+  }
+
+  /* ------------------ Filters & incremental loading ------------------ */
+
+  static OPERATORS = [
+    ['=', '='], ['!=', '!='], ['>', '>'], ['>=', '>='], ['<', '<'], ['<=', '<='],
+    ['IN', 'in (a, b)'], ['NOT IN', 'not in (a, b)'], ['LIKE', 'like'], ['NOT LIKE', 'not like'],
+    ['BETWEEN', 'between (a, b)'], ['IS NULL', 'is null'], ['IS NOT NULL', 'is not null'],
+  ];
+
+  emptyFilterDraft = () => ({ table: '', column: '', operator: '=', value: '', connector: 'AND' });
+
+  /** Data type of a column when the schema provides it ('' otherwise) */
+  columnType(table, column) {
+    const name = (c) => typeof c === 'string' ? c : (c.column_name || c.name || c.field || String(c));
+    const entry = (this.databaseSchema[table] || []).find(c => name(c) === column);
+    return entry && typeof entry === 'object' ? String(entry.data_type || entry.type || entry.column_type || entry.dtype || '') : '';
+  }
+
+  /** Columns that can hold the "last update" date/time (all of them when nothing looks like one) */
+  dateColumnsOf(table) {
+    const all = this.columnsOf(table);
+    const typed = all.some(c => this.columnType(table, c));
+    const dated = all.filter(c => typed ? /date|time/i.test(this.columnType(table, c)) : /date|time|updated|modified|changed/i.test(c));
+    return dated.length ? dated : all;
+  }
+
+  guessUpdateColumn(table) {
+    return this.dateColumnsOf(table).find(c => /last_update|write_date|updated|modified|changed/i.test(c)) || '';
+  }
+
+  /** Filters whose table is selected and whose column exists */
+  getActiveFilters() {
+    const avail = new Set(this.getAvailableTables());
+    return this.filters.filter(f => avail.has(f.table) && this.columnsOf(f.table).includes(f.column));
+  }
+
+  getActiveIncremental() {
+    const { table, column } = this.incremental;
+    return table && column && this.getAvailableTables().includes(table) && this.columnsOf(table).includes(column)
+      ? { table, column } : null;
+  }
+
+  /** "a, b, 'c, d'" -> ['a', 'b', "'c, d'"] (commas inside quotes do not split) */
+  splitValues(text) {
+    const out = []; let cur = '', quote = '';
+    for (const ch of String(text)) {
+      if (quote) { cur += ch; if (ch === quote) quote = ''; }
+      else if (ch === "'" || ch === '"') { quote = ch; cur += ch; }
+      else if (ch === ',') { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out.filter(v => v !== '');
+  }
+
+  /** SQL literal for a typed value. Quoted text is always a string; throws when the value does not fit the column. */
+  sqlLiteral(raw, type = '', forceString = false) {
+    const v = String(raw).trim();
+    const asString = (t) => `'${t.replace(/'/g, "''")}'`;
+
+    const quoted = v.match(/^'([\s\S]*)'$/) || v.match(/^"([\s\S]*)"$/);
+    if (quoted) return asString(quoted[1].replace(/''/g, "'"));
+    if (forceString) return asString(v);
+
+    const isNumber = /^[-+]?\d+(\.\d+)?$/.test(v), isBool = /^(true|false)$/i.test(v);
+    if (/bool/i.test(type)) {
+      if (!isBool) throw new Error(`"${v}" is not true or false`);
+      return v.toUpperCase();
+    }
+    if (/^(smallint|integer|int(eger|\d*)?\b|bigint|numeric|decimal|float\d*|double|real|serial|bigserial|money|number|tinyint|mediumint)/i.test(type)) {
+      if (!isNumber) throw new Error(`"${v}" is not a number (the column is ${type})`);
+      return v;
+    }
+    if (type) return asString(v);                                       // text, date, timestamp, ...
+    return isNumber ? v : (isBool ? v.toUpperCase() : asString(v));     // type unknown: infer from the text
+  }
+
+  /** SQL of one criterion. Throws an Error with a readable message when the value is not valid. */
+  filterSql(f) {
+    const col = `${f.table}.${f.column}`, type = this.columnType(f.table, f.column), op = f.operator;
+
+    if (op === 'IS NULL' || op === 'IS NOT NULL') return `${col} ${op}`;
+
+    if (op === 'IN' || op === 'NOT IN') {
+      const values = this.splitValues(f.value);
+      if (!values.length) throw new Error('Type at least one value, separated by commas');
+      return `${col} ${op} (${values.map(v => this.sqlLiteral(v, type)).join(', ')})`;
+    }
+    if (op === 'BETWEEN') {
+      const values = this.splitValues(f.value);
+      if (values.length !== 2) throw new Error('Between needs two values: from, to');
+      return `${col} BETWEEN ${this.sqlLiteral(values[0], type)} AND ${this.sqlLiteral(values[1], type)}`;
+    }
+
+    if (!String(f.value).trim()) throw new Error('Type a value');
+    if (op === 'LIKE' || op === 'NOT LIKE') return `${col} ${op} ${this.sqlLiteral(f.value, '', true)}`;
+    return `${col} ${op === '!=' ? '<>' : op} ${this.sqlLiteral(f.value, type)}`;
+  }
+
+  incrementalLoadCol;
+
+  /**
+   * WHERE conditions for a query that contains these tables (without the "WHERE" word).
+   * Criteria are combined as written; AND binds tighter than OR, so "a AND b OR c" is "(a AND b) OR (c)".
+   * The incremental clause skips rows not newer than the last run, and is ignored when the parameter is null/empty.
+   */
+  buildWhere(tableSet) {
+    const groups = [];
+    for (const f of this.getActiveFilters().filter(f => tableSet.has(f.table))) {
+      let sql;
+      try { sql = this.filterSql(f); } catch (err) { continue; }       // invalid criterion (e.g. loaded config): skipped
+      if (!groups.length || f.connector === 'OR') groups.push([sql]); else groups[groups.length - 1].push(sql);
+    }
+
+    const inc = this.getActiveIncremental(), incremental = inc && tableSet.has(inc.table) ? inc : null;
+    const clauses = [];
+
+    if (groups.length) {
+      const criteria = groups.length > 1 ? groups.map(g => `(${g.join(' AND ')})`).join(' OR ') : groups[0].join(' AND ');
+      clauses.push(incremental ? `(${criteria})` : criteria);
+    }
+    if (incremental) {
+      const param = `:${this.incrementalParam}`;
+      this.incrementalLoadCol = `${incremental.table}.${incremental.column}`;
+      clauses.push(`(${param} IS NULL OR ${this.incrementalLoadCol} > ${param})`);
+    }else{
+      this.incrementalLoadCol = null;
+    }
+    return clauses.join('\n  AND ');
+  }
+
+  /** Fills a <select>. options: strings or [value, label] pairs */
+  fillOptions(selector, options, current, placeholder) {
+    const el = this.$(selector);
+    if (!el) return;
+    const pairs = options.map(o => Array.isArray(o) ? o : [o, o]);
+    el.innerHTML = (placeholder === undefined ? '' : `<option value="">${this.escapeHtml(placeholder)}</option>`)
+      + pairs.map(([v, l]) => `<option value="${this.escapeHtml(v)}">${this.escapeHtml(l)}</option>`).join('');
+    el.value = pairs.some(([v]) => v === current) ? current : (placeholder === undefined ? pairs[0]?.[0] ?? '' : '');
+  }
+
+  /** Builds the (static) skeleton of the filters and incremental panels once and wires their events */
+  initQueryOptionPanels() {
+    const flt = this.$('#custom-filters');
+    if (flt && !flt.dataset.ready) {
+      flt.dataset.ready = '1';
+      flt.innerHTML = `
+        <div class="cm-rel-form">
+          <span class="cm-side-label">Field</span>
+          <div class="cm-side"><select id="cm-flt-table"></select><select id="cm-flt-col"></select></div>
+          <span class="cm-side-label">Condition</span>
+          <div class="cm-side"><select id="cm-flt-op"></select><input type="text" id="cm-flt-val" autocomplete="off"></div>
+          <div class="cm-side">
+            <select id="cm-flt-conn" title="How this filter combines with the previous ones"><option value="AND">AND</option><option value="OR">OR</option></select>
+            <button type="button" class="btn btn-primary btn-sm" id="cm-flt-add">Add filter</button>
+          </div>
+        </div>
+        <div id="cm-flt-list" class="cm-rel-list"></div>
+        <div class="cm-hint">AND is evaluated before OR. Separate values with commas for in / between. Put text in quotes to force it to be text.</div>`;
+
+      flt.addEventListener('change', e => {
+        const d = this.filterDraft;
+        switch (e.target.id) {
+          case 'cm-flt-table': d.table = e.target.value; d.column = ''; break;
+          case 'cm-flt-col':   d.column = e.target.value; break;
+          case 'cm-flt-op':    d.operator = e.target.value; break;
+          case 'cm-flt-conn':  d.connector = e.target.value; break;
+          default: return;
+        }
+        this.renderFilterForm();
+      });
+      flt.addEventListener('input', e => { if (e.target.id === 'cm-flt-val') this.filterDraft.value = e.target.value; });
+      flt.addEventListener('keydown', e => {
+        if (e.target.id === 'cm-flt-val' && e.key === 'Enter') { e.preventDefault(); this.addFilter(); }   // never submit the form
+      });
+      flt.addEventListener('click', e => {
+        if (e.target.closest('#cm-flt-add')) return this.addFilter();
+        const rm = e.target.closest('[data-remove-filter]');
+        if (rm) this.removeFilter(Number(rm.dataset.removeFilter));
+      });
+    }
+
+    const inc = this.$('#custom-incremental');
+    if (inc && !inc.dataset.ready) {
+      inc.dataset.ready = '1';
+      inc.innerHTML = `
+        <div class="cm-rel-form">
+          <span class="cm-side-label">Last update field</span>
+          <div class="cm-side"><select id="cm-inc-table"></select><select id="cm-inc-col"></select></div>
+        </div>
+        <div id="cm-inc-info" class="cm-hint"></div>`;
+
+      inc.addEventListener('change', e => {
+        if (e.target.id === 'cm-inc-table') {
+          this.incremental = { table: e.target.value, column: this.guessUpdateColumn(e.target.value) };
+        } else if (e.target.id === 'cm-inc-col') {
+          this.incremental.column = e.target.value;
+        } else return;
+        this.renderIncremental();
+        this.logSqlQueries();
+      });
+    }
+  }
+
+  renderQueryOptionPanels() {
+    this.renderFilterForm();
+    this.renderFilterList();
+    this.renderIncremental();
+  }
+
+  renderFilterForm() {
+    const tables = this.getAvailableTables(), d = this.filterDraft;
+    if (!tables.includes(d.table)) { d.table = ''; d.column = ''; }
+
+    this.fillOptions('#cm-flt-table', tables, d.table, 'Table');
+    this.fillOptions('#cm-flt-col', this.columnsOf(d.table), d.column, 'Column');
+    this.fillOptions('#cm-flt-op', CustomMappingController.OPERATORS, d.operator);
+
+    const needsValue = d.operator !== 'IS NULL' && d.operator !== 'IS NOT NULL';
+    const value = this.$('#cm-flt-val');
+    if (value) {
+      value.disabled = !needsValue;
+      value.placeholder = { 'IN': 'a, b, c', 'NOT IN': 'a, b, c', 'BETWEEN': 'from, to', 'LIKE': '%text%', 'NOT LIKE': '%text%' }[d.operator] || 'value';
+      if (!needsValue) d.value = '';
+      if (value.value !== d.value) value.value = d.value;
+    }
+
+    const conn = this.$('#cm-flt-conn');
+    if (conn) { conn.value = d.connector; conn.disabled = this.filters.length === 0; }   // the first filter has nothing to combine with
+  }
+
+  renderFilterList() {
+    const list = this.$('#cm-flt-list');
+    if (!list) return;
+
+    const avail = new Set(this.getAvailableTables());
+    const plans = this.buildQueryPlans(), inQuery = new Set(plans.flatMap(p => p.tables));
+
+    list.innerHTML = this.filters.length
+      ? this.filters.map((f, i) => {
+        let text;
+        try { text = this.filterSql(f); } catch (err) { text = `${f.table}.${f.column} ${f.operator} ${f.value}`; }
+
+        const available = avail.has(f.table);
+        const unused = plans.length > 0 && available && !inQuery.has(f.table);
+        const note = !available ? 'Inactive: the table is not selected'
+          : (unused ? 'Not applied: no query uses this table (map a field from it or relate it)' : '');
+
+        return `<div class="cm-rel-item${note ? ' cm-inactive' : ''}"${note ? ` title="${this.escapeHtml(note)}"` : ''}>
+            <span>${i ? `<b>${f.connector}</b> ` : ''}${this.escapeHtml(text)}</span>
+            <button type="button" data-remove-filter="${i}" title="Remove">&times;</button>
+          </div>`;
+      }).join('')
+      : '<span class="text-muted" style="font-size:11px;">No filters: every row is read</span>';
+  }
+
+  addFilter() {
+    const d = this.filterDraft;
+    if (!d.table || !d.column) return AppTemplate.toast.warn('Select the table and the column to filter on.');
+
+    const filter = { ...d };
+    try { this.filterSql(filter); } catch (err) { return AppTemplate.toast.warn(err.message); }
+
+    this.filters.push(filter);
+    this.filterDraft = { ...this.emptyFilterDraft(), connector: d.connector };
+    this.renderFilterForm();
+    this.renderFilterList();
+    this.logSqlQueries();
+  }
+
+  removeFilter(index) {
+    this.filters.splice(index, 1);
+    this.renderFilterForm();
+    this.renderFilterList();
+    this.logSqlQueries();
+  }
+
+  renderIncremental() {
+    const tables = this.getAvailableTables(), inc = this.incremental;
+
+    this.fillOptions('#cm-inc-table', tables, inc.table, 'None (read all rows)');
+    this.fillOptions('#cm-inc-col', this.dateColumnsOf(inc.table), inc.column, 'Column');
+    const col = this.$('#cm-inc-col');
+    if (col) col.disabled = !inc.table || !tables.includes(inc.table);
+
+    const info = this.$('#cm-inc-info'), active = this.getActiveIncremental();
+    if (info) info.textContent = active
+      ? `Rows where ${active.table}.${active.column} is not newer than the last run are skipped. The pipeline passes the last run as :${this.incrementalParam}; when it is empty, nothing is skipped.`
+      : (inc.table && !tables.includes(inc.table)
+        ? `Inactive: ${inc.table} is not selected`
+        : 'No incremental loading: every run reads all rows.');
   }
 
   /** Collects every {table.field} in the text, grouped by table (deduplicated). Table may be schema.table */
@@ -635,17 +872,21 @@ export class CustomMappingController extends BaseController {
         if (!cols.includes(j.parentColumn)) cols.push(j.parentColumn);
       }
 
+    const where = this.buildWhere(new Set(tables));   // filters + incremental clause of the tables in this query
+    const whereSql = where ? `\nWHERE ${where}` : '';
+
     let sql;
     if (!joins.length) {
-      sql = `SELECT ${columns[root].join(', ')} FROM ${root};`;
+      sql = `SELECT ${columns[root].join(', ')} FROM ${root}${whereSql};`;
     } else {
       const select = tables.flatMap(t => columns[t].map(c => `${t}.${c} AS ${t.replace(/\W/g, '_')}__${c}`));   // alias without the schema dot
       const joinSql = joins.map(j => `LEFT JOIN ${j.childTable} ON ${j.childTable}.${j.childColumn} = ${j.parentTable}.${j.parentColumn}`);
       const orderBy = [...new Set(joins.map(j => `${j.parentTable}.${j.parentColumn}`))];   // keeps children grouped under their parent
-      sql = `SELECT ${select.join(', ')}\nFROM ${root}\n${joinSql.join('\n')}\nORDER BY ${orderBy.join(', ')};`;
+      const from = `${root}\n${joinSql.join('\n')}${whereSql}\n ORDER BY ${this.incrementalLoadCol ? `${this.incrementalLoadCol}` : orderBy.join(', ')}`;
+      sql = `SELECT ${select.join(', ')}${this.incrementalLoadCol ? `, ${this.incrementalLoadCol} AS __e2e_mapped_incr_col__` : ''}\n FROM ${from};`;
     }
 
-    return { root, tables, joins, columns, sql };
+    return { root, tables, joins, columns, where, sql };
   }
 
   /** Returns { rootTable: 'SELECT ...' } (one query per hierarchy) */
@@ -668,6 +909,10 @@ export class CustomMappingController extends BaseController {
       if (p.joins.length)
         console.log('[CustomMapping] Hierarchy: ' + p.joins.map(j => `${j.parentTable}(1) -> ${j.childTable}(N)`).join(', '));
 
+    if (plans.some(p => p.where.includes(`:${this.incrementalParam}`)))
+      console.log(`[CustomMapping] Query parameter :${this.incrementalParam} = date/time of the last run (null or empty = no incremental filter)`);
+
+    this.renderFilterList();   // which filters are used depends on the mapped tables
     this.logXml();   // prints the XML, or the YAML error if it can't be converted
   }
 
