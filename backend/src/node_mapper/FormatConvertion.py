@@ -2,6 +2,7 @@ from .TemplateNodeType import TemplateNodeType
 from controller.RequestContext import RequestContext, OperationalPipelineMetadata
 from os import getenv as env
 from utils.logging.pipeline_logger_config import handle_pipeline_log
+from services.pipeline.OperationPipeline import OperationPipeline
 
 class FormatConvertion(TemplateNodeType):
     """ FormatConvertion type mapping class """
@@ -23,36 +24,38 @@ class FormatConvertion(TemplateNodeType):
         if data['componentId'] in context.transaction_trace:
             return
 
-        if context.operational_metadata.source_type == \
-            OperationalPipelineMetadata.HOOK_TYPE.lower():
-            if context.operational_metadata.transaction == True:
+        try:
+            if context.operational_metadata.source_type == \
+                OperationalPipelineMetadata.HOOK_TYPE.lower():
+                if context.operational_metadata.transaction == True:
+                    
+                    source_type = data.get('sourceType')
+                    target_type = data.get('targetType')
+                    file_path, file_name = context.operational_metadata.input_file.rsplit('/', 1)
+                    source_file = context.operational_metadata.input_file
+                    dest_file = f'{file_path}/{file_name.rsplit('.',1)[0]}.json'
+
+                    context.operational_metadata.output_file = dest_file
+
+                    logger = context.operational_metadata.logger
+                    if source_type == FormatConvertion.XML and target_type == \
+                        FormatConvertion.JSON:
+
+                        result, error = xml_to_json_file(xml_path=source_file, json_path=dest_file)
+
+                        if result == False:
+                            handle_pipeline_log(error, logger, True)
+                        else:
+                            handle_pipeline_log(f"Converted XML ({source_file}) to JSON ({dest_file})", logger, False)
+
+                    context.transaction_trace[data['componentId']] = True
+                else:
+                    ...
+                self.notify_completion_to_ui()
+                return
                 
-                source_type = data.get('sourceType')
-                target_type = data.get('targetType')
-                file_path, file_name = context.operational_metadata.input_file.rsplit('/', 1)
-                source_file = context.operational_metadata.input_file
-                dest_file = f'{file_path}/{file_name.rsplit('.',1)[0]}.json'
-
-                context.operational_metadata.output_file = dest_file
-
-                logger = context.operational_metadata.logger
-                if source_type == FormatConvertion.XML and target_type == \
-                    FormatConvertion.JSON:
-
-                    result, error = xml_to_json_file(xml_path=source_file, json_path=dest_file)
-
-                    if result == False:
-                        handle_pipeline_log(error, logger, True)
-                    else:
-                        handle_pipeline_log(f"Converted XML ({source_file}) to JSON ({dest_file})", logger, False)
-
-                context.transaction_trace[data['componentId']] = True
-                ...
-            else:
-                ...
-            self.notify_completion_to_ui()
-            return
-            ...
+        except Exception as err:
+            OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(err))
 
 
     def run(self) -> None:

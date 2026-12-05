@@ -7,6 +7,8 @@ import requests
 import os
 from utils.logging.pipeline_logger_config import handle_pipeline_log
 from os import getenv as env
+from services.pipeline.OperationPipeline import OperationPipeline
+from node_mapper.utils import email as EmailUtil
 
 class FileOutput(TemplateNodeType):
     """
@@ -59,7 +61,9 @@ class FileOutput(TemplateNodeType):
                 
                 if file_handled == False:
                     self.notify_failure_to_ui('FileOutput',self.context.operational_metadata.step_error['FileOutput'])
+                    OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(error))
                     return
+                
 
             context.success_emitted = True
             handle_pipeline_log(f'pipeline.success.conclusion', logger)
@@ -67,9 +71,12 @@ class FileOutput(TemplateNodeType):
             self.notify_completion_to_ui()
             context.emit_ppsuccess()
 
+            EmailUtil.operation_success_email(context)
+
         except Exception as error:
             self.context.operational_metadata.step_error['FileOutput'] = str(error)
             self.notify_failure_to_ui('FileOutput',error)
+            OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(error))
 
 
     def run(self):

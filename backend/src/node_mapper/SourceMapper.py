@@ -10,6 +10,11 @@ from services.admin.DataFlowService import DataFlowService
 import json
 from utils.logging.pipeline_logger_config import handle_pipeline_log
 from datetime import datetime, timezone
+from services.pipeline.OperationPipeline import OperationPipeline
+from internationalization.email import labels
+from os import getenv as env
+
+intl = labels[env('APP_LANG')]
 
 class SourceMapper(TemplateNodeType):
     """
@@ -62,9 +67,7 @@ class SourceMapper(TemplateNodeType):
                 query_result = SQLDBSource.query_sql_database(query, data['namespace'], result['result'][0][2])
                 handle_pipeline_log(f'Data source records fetch ran', logger, False, display=True)
 
-                if len(query_result['result']) == 0:
-                    context.operational_metadata.transaction = 'STOP'
-                    handle_pipeline_log(f'No data found for {context.pipeline_name} at {str(datetime.now())}', logger, False, display=True)
+                if not self.handle_alternate_flow(query_result, context, logger):
                     return
 
                 template = result['result'][0][5]
@@ -87,9 +90,11 @@ class SourceMapper(TemplateNodeType):
 
                 if(len(rows) > 0):
                     last_run = f'{str(query_result['result'][-1][-1])}'
+                    msg = intl['SUCCESS_OPR_MSG'].replace('{count_records}', str(len(rows)))
                     DataFlowService().update_flow_last_run(data['namespace'], last_run, context.pipeline_name)
+                    handle_pipeline_log(msg, logger, False)
+                    context.operational_metadata.success_msg = msg
 
-                handle_pipeline_log(f'Data Mapping run successfull for {len(rows)} records', logger, False)
             else:
                 # In case .transaction is not True then it's pipeline creation flow
                 record = { 
@@ -101,15 +106,17 @@ class SourceMapper(TemplateNodeType):
                     'node_list': json.dumps(str(context.node_params).replace("'",'"'))
                 }
                 DataFlowService().create_flow([record], data['namespace'])
-                handle_pipeline_log(f'Created the pipeline instance record: {context.pipeline_name}', logger, False)
+                handle_pipeline_log(f'Created the pipeline instance for {context.pipeline_name}', logger, False)
 
             self.notify_completion_to_ui()
             
         except Exception as error:
+            cur_error = f'Error while creating XML file: {str(error)}'
             handle_pipeline_log(f'Error while generating the output data source mapper output: {str(errors)}', logger, True)
             self.context.operational_metadata.step_error['SourceMapper'] = str(error)
-            print(f'Error while creating XML file: {str(error)}')
+            print(cur_error)
             self.notify_failure_to_ui('SourceMapper',error)
+            OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, cur_error)
 
 
     def run(self):
@@ -125,4 +132,25 @@ class SourceMapper(TemplateNodeType):
         except:
             ...
 
+
+    def handle_alternate_flow(self, query_result, context: RequestContext, logger):
+        # Returns false in case no data is found or if there was an error while trying to get data
+
+        if len(query_result['result']) == 0:
+            context.operational_metadata.transaction = 'STOP'
+            handle_pipeline_log(f'No data found for {context.pipeline_name} at {str(datetime.now())}', logger, False, display=True)
+            return False
+                
+        if query_result.get('error'):
+            context.operational_metadata.transaction = 'STOP'
+            
+            msg = intl['ERROR_OPR_MSG']\
+                .replace('{pp_name}', context.pipeline_name)\
+                .replace('{sdate}', context.start_time)
+            
+            handle_pipeline_log(f'{msg} -> {query_result.get('result')}', logger, True, display=True)
+            OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, msg)
+            return False
+        
+        return True
 

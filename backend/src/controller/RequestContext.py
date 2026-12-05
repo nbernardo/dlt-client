@@ -83,6 +83,7 @@ class RequestContext:
         self.pipeline_metadata: PipelineMetadata = PipelineMetadata()
         self.operational_metadata: OperationalPipelineMetadata = OperationalPipelineMetadata()
         self.transaction_trace: dict = {}
+        self.start_time = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ')
 
     def get_time(self):
         dt = datetime.now()
@@ -264,3 +265,4 @@ class OperationalPipelineMetadata:
         self.source_type = None
         self.data_type = None
         self.last_run = None
+        self.success_msg = None

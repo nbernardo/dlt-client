@@ -53,6 +53,22 @@ class OperationPipeline:
         SimpleAPIMailer.send_email(env('PPLINE_RESULT_EMAIL'), env('PPLINE_RESULT_EMAIL_RCVR'), content, subject)
 
 
+    def send_operation_fail_email(start_time, pipeline_name, error = None):
+        end_dt = datetime.now()
+        intl = labels[env('APP_LANG')]
+
+        content = intl['PPLINE_OPER_FAIL_TXT']\
+            .replace('{pp_name}', pipeline_name)\
+            .replace('{sdate}', start_time)\
+            .replace('{tstamp}', str(end_dt))\
+            .replace('{error}', error)
+        
+        [exec_fail_sbj_pfx, exec_fail_sbj_sfx] = [intl['PPLINE_FAIL_EXEC_SBJ_PFX'], intl['PPLINE_FAIL_EXEC_SBJ_SFX']]
+
+        subject = f'{exec_fail_sbj_pfx} ({pipeline_name}) {exec_fail_sbj_sfx}'
+        SimpleAPIMailer.send_email(env('PPLINE_RESULT_EMAIL'), env('PPLINE_RESULT_EMAIL_RCVR'), content, subject)
+
+
     @staticmethod
     def run_pipeline_job_sync(ppline_path: str, namespace, lead_pipeline=None, exec_id=None, sched_time=None, user=None):
         
