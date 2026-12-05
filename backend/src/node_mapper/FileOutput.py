@@ -14,9 +14,11 @@ class FileOutput(TemplateNodeType):
     """
 
     def __init__(self, data: dict, context: RequestContext = None, component_id = None):
-        """
-        Initialize the instance
-        """
+        """ Initialize the instance """
+
+        if context.operational_metadata.transaction == 'STOP':
+            return
+
         if len(data.keys()) == 0: return
 
         try:
@@ -27,24 +29,6 @@ class FileOutput(TemplateNodeType):
             
             self.component_id = data['componentId']
             logger = context.operational_metadata.logger
-            secrets = SecretManager.get_secret(context.transaction_namespace, data['selectedSecret'])
-            handle_pipeline_log(f'Fetched file output repo credentials', logger, False)
-            handle_pipeline_log(f'The output repository is {data['selectedOutputType']}', logger, False)
-
-            source_file = context.operational_metadata.output_file
-            file_name = source_file.split('/')[-1]
-            file_handled = False
-
-            if data['selectedOutputType'] == 'S3':
-                file_handled = self.s3_upload(secrets, context.transaction_namespace, source_file, file_name)
-                if(file_handled != False): handle_pipeline_log(f'S3 file uploaded succesfully', logger, False)
-            if data['selectedOutputType'] == 'MFT':
-                file_handled = self.mft_sftpgo(secrets, source_file, f'/{context.transaction_namespace}/')
-                if(file_handled != False): handle_pipeline_log(f'MFT file uploaded succesfully', logger, False)
-            
-            if file_handled == False:
-                self.notify_failure_to_ui('FileOutput',self.context.operational_metadata.step_error['FileOutput'])
-                return
 
             if context.operational_metadata.transaction != True:
                 # In case .transaction is not True then it's pipeline creation flow
@@ -55,6 +39,27 @@ class FileOutput(TemplateNodeType):
                     from services.workspace.Workspace import Workspace
                     settings = { 'settings': { **settings, 'type': timer_settings['timeUnit'], 'time': timer_settings['timeValue'] } }
                     Workspace.handle_pipeline_schedule(settings, context.user, context.pipeline_name)
+            
+            else:
+
+                secrets = SecretManager.get_secret(context.transaction_namespace, data['selectedSecret'])
+                handle_pipeline_log(f'Fetched file output repo credentials', logger, False)
+                handle_pipeline_log(f'The output repository is {data['selectedOutputType']}', logger, False)
+
+                source_file = context.operational_metadata.output_file
+                file_name = source_file.split('/')[-1]
+                file_handled = False
+
+                if data['selectedOutputType'] == 'S3':
+                    file_handled = self.s3_upload(secrets, context.transaction_namespace, source_file, file_name)
+                    if(file_handled != False): handle_pipeline_log(f'S3 file uploaded succesfully', logger, False)
+                if data['selectedOutputType'] == 'MFT':
+                    file_handled = self.mft_sftpgo(secrets, source_file, f'/{context.transaction_namespace}/')
+                    if(file_handled != False): handle_pipeline_log(f'MFT file uploaded succesfully', logger, False)
+                
+                if file_handled == False:
+                    self.notify_failure_to_ui('FileOutput',self.context.operational_metadata.step_error['FileOutput'])
+                    return
 
             context.success_emitted = True
             handle_pipeline_log(f'pipeline.success.conclusion', logger)

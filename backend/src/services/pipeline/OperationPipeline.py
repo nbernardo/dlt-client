@@ -21,6 +21,7 @@ def prepare_context(pipeline_details, namespace, logger = None) -> RequestContex
     context.transaction_namespace = namespace
     context.user = namespace
     context.operational_metadata.transaction = True
+    context.operational_metadata.last_run = pipeline_details['result'][0][5]
 
     all_nodes_content = json.loads(pipeline_details['result'][0][2])
     regex1, rplce = r'(<[^>]+?)"([^>]+?)"', r"\1'\2'"

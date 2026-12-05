@@ -9,6 +9,9 @@ class DatabaseOutput(TemplateNodeType):
 
     def __init__(self, data: dict, context: RequestContext, component_id = None):
         """ Initialize the instance """
+        
+        if context.operational_metadata.transaction == 'STOP':
+            return
 
         self.parse_to_literal = ['outdb_secret_name']
 

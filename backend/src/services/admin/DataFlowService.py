@@ -28,7 +28,8 @@ class DataFlowService:
             creds_json TEXT,
             status VARCHAR(100),
             creation_date DATETIME,
-            created_by VARCHAR(150)
+            created_by VARCHAR(150),
+            last_run CHAR(50)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         """
         conn = get_mysql_connection()
@@ -104,7 +105,7 @@ class DataFlowService:
     @staticmethod
     def get_data_flow(namespace, pipeline_name = None, status = None) -> dict:
 
-        query = "SELECT DISTINCT(pipeline), node_connections, node_list, 0, source_type FROM operational_pipeline WHERE namespace = %s"
+        query = "SELECT DISTINCT(pipeline), node_connections, node_list, 0, source_type, last_run FROM operational_pipeline WHERE namespace = %s"
         params = [namespace]
                 
         if(pipeline_name):
@@ -164,6 +165,28 @@ class DataFlowService:
 
 
     @staticmethod
+    def update_flow_last_run(namespace, run_date, pipeline_name = None) -> dict:
+
+        query = "UPDATE operational_pipeline SET last_run = %s WHERE namespace = %s AND pipeline = %s"
+        params = [run_date, namespace, pipeline_name]
+                
+        conn = get_mysql_connection()
+        error = None
+
+        try:
+            conn.cursor().execute(query, params)
+            conn.commit()
+        except Exception as err:
+            error = str('Error while updating operation pipeline last_run value: '+err)
+            print(error)
+        finally:
+            conn.close()
+            
+        return { 'error': error, 'result': '' }
+    
+
+
+    @staticmethod
     def get_data_flow_by_hook(hook = None) -> dict:
 
         query = "SELECT pipeline, node_connections, node_list, creds_json, source_type FROM operational_pipeline WHERE hook_endpoint = %s"
@@ -183,4 +206,4 @@ class DataFlowService:
             cursor.close()
             conn.close()
             
-        return { 'error': error, 'result': result }    
+        return { 'error': error, 'result': result }        

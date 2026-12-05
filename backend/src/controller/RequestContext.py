@@ -263,3 +263,4 @@ class OperationalPipelineMetadata:
         self.transaction = None # Used to indicate that the pipeline is running, not being created
         self.source_type = None
         self.data_type = None
+        self.last_run = None

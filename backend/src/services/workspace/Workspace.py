@@ -914,6 +914,7 @@ class Workspace:
             _run_async(DltPipeline.run_pipeline_job_sync, file_path, namespace, exec_id=exec_id, user=user)
             
         else:
+            from node_mapper.SourceMapper import SourceMapper
             for ppline_name, sched in schedules.items():
                 is_paused = sched.get('is_paused')
                 ppline_name = ppline_name.split('^')[0]
@@ -927,12 +928,12 @@ class Workspace:
                 tag_name = f'{_namespace}_{ppline_name}_{str(time).replace(':','')}'
                 
                 settings = json.loads(sched.get('schedule_settings', {}))
-                if(settings.get('operational') == True): 
+                if(settings.get('operational') == True and settings.get('bucketUrl')):
+                    # Only executes this flow in case it's folder listening
                     if(settings.get('type')):
                         Workspace.handle_hook_listener_sched(settings.get('bucketUrl'), _namespace, ppline_name, settings.get('polling'))
                         continue
                     
-                    from node_mapper.SourceMapper import SourceMapper
                     file_path = f'{SourceMapper.operational}/{file_path}'
 
                 if periodicity == 'daily':
@@ -945,6 +946,7 @@ class Workspace:
                         if(_type == 'hour'):
                             schedule.every(time).hours.do(_run_async, DltPipeline.run_pipeline_job_sync, file_path, _namespace, sched_time=time).tag(tag_name)
                         if(_type == 'sec'):
+                            file_path = f'{SourceMapper.operational}/{file_path}'
                             schedule.every(int(time)).seconds.do(_run_async, DltPipeline.run_pipeline_job_sync, file_path, namespace, sched_time=time).tag(tag_name)
 
                         logging.info(f'Schedule a job for {file_path} to happen {periodicity} {time} {_type}')

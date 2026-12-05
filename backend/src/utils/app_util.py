@@ -15,6 +15,9 @@ class CustomJSONProvider(DefaultJSONProvider):
     def default(self, obj):
         if isinstance(obj, (time, date, datetime)):
             return obj.isoformat()
+        
+        if type(obj) == TypeError:
+            return {}
         return super().default(obj)
     
 
