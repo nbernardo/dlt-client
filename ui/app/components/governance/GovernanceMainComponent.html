@@ -173,9 +173,16 @@
 								<h3 style="margin:0; color:#1A3D5C; font-size: 15px;">
 									<i class="ti ti-code"></i> YAML Structure Specification
 								</h3>
-								<button class="btn btn-primary btn-sm" onclick="component.saveCustomMapping()" style="width:auto;">
-									<i class="fas fa-save"></i> Save Mapping
-								</button>
+								<span>
+									<select (required)="true" onchange="component.changeSourceTemplate(this.value)" style="margin-top: -7px;">								
+										<option value="">Select the template source</option>
+										<option value="cap">ADC - CAP</option>
+										<option value="sap">ADC - SAP</option>
+									</select>
+									<button class="btn btn-primary btn-sm" onclick="component.saveCustomMapping()" style="width:auto;">
+										<i class="fas fa-save"></i> Save Mapping
+									</button>
+								</span>
 							</div>
 							<p class="text-muted" style="font-size:12px; margin:0; margin-top: -5px;">Type <b>{</b> after a property to map its value to a table column from the selected connection (e.g. <code>Name: {customers.name}</code>), either in the YAML or in the Visual form. The XML on the right updates as you type.</p>
 

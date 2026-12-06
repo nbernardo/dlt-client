@@ -6,6 +6,8 @@ import { GovernanceMainComponent } from "../GovernanceMainComponent.js";
 import { CustomMappingFormController } from "./CustomMappingFormController.js";
 import jsyaml from "https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.mjs";
 import { XMLParser, XMLValidator } from "https://cdn.jsdelivr.net/npm/fast-xml-parser@5.11.2/+esm";
+import { sapTemplate } from "../source-template/sap.js";
+import { capTemplate } from "../source-template/cap.js";
 
 export class CustomMappingController extends BaseController {
 
@@ -63,8 +65,15 @@ export class CustomMappingController extends BaseController {
   /** @returns { HTMLElement } */ $ = (ref) => this.obj.container.querySelector(ref);
   /** @returns { HTMLElement } */ $$ = (ref) => this.obj.container.querySelectorAll(ref);
 
-  async init() {
-    try { this.yamlContent = this.xmlToYaml(this.xmlContent); }
+  async init(templateSource) {
+
+    if(templateSource)
+      this.xmlContent = templateSource === 'sap' ? sapTemplate : capTemplate;
+
+    try { 
+      this.yamlContent = this.xmlToYaml(this.xmlContent);
+      if(templateSource) this.editor.setValue(this.yamlContent); 
+    }
     catch (err) { AppTemplate.toast.error('Invalid source XML: ' + err.message); }
 
     this.initEditor();
@@ -919,7 +928,8 @@ export class CustomMappingController extends BaseController {
   /* ---------------------------- XML -> YAML ---------------------------- */
   /** XML -> YAML (fast-xml-parser builds the object, js-yaml dumps it) */
   xmlToYaml(xml) {
-    const valid = XMLValidator.validate(xml);
+    const cleanedXml = xml.replace(/^\uFEFF/, '').trimStart();
+    const valid = XMLValidator.validate(cleanedXml);
     if (valid !== true) throw new Error(valid?.err?.msg || 'Invalid XML');
 
     const obj = new XMLParser({
