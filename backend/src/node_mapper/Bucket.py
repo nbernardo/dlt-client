@@ -1,5 +1,5 @@
 from .TemplateNodeType import TemplateNodeType
-from controller.RequestContext import RequestContext
+from controller.RequestContext import RequestContext, intl
 import os
 from services.pipeline.DltPipeline import DltPipeline
 from controller.file_upload import BaseUpload
@@ -10,6 +10,7 @@ import logging
 from controller.RequestContext import RequestContext, OperationalPipelineMetadata
 from utils.logging.pipeline_logger_config import handle_pipeline_log
 import json
+from services.pipeline.OperationPipeline import OperationPipeline
 
 class Bucket(TemplateNodeType):
     """
@@ -127,6 +128,14 @@ class Bucket(TemplateNodeType):
                 self.bucket_file_source = data['bucketFileSource'].replace('.csv','*.csv')
             
         except Exception as error:
+            if context.operational_metadata.transaction == True:
+
+                msg = intl['IN_ERROR_OPR_MSG']\
+                    .replace('{pp_name}', context.pipeline_name)\
+                    .replace('{errs}', '1')\
+                    .replace('{warns}', '0')
+                
+                OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, msg)
             self.notify_failure_to_ui('Bucket',error)
 
 

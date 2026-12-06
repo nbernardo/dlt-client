@@ -38,7 +38,7 @@ class ListenFolderHandler(FileSystemEventHandler):
 
     def _is_eligible_file(self, file_path: Path) -> bool:
         name = file_path.name
-        if name.startswith(".") or name.startswith(LOCK_PREFIX):
+        if name.startswith(".") or name.startswith(LOCK_PREFIX) or name.startswith('completed.'):
             return False
         return file_path.suffix.lower() in self.allowed_extensions
 
@@ -196,8 +196,8 @@ def start_watch_for_pipeline(
     namespace: str,
     pipeline_name: str,
     endpoint_url: str = FLASK_CALLBACK_URL,
-    poll_interval_sec: int = 300,
-    stale_threshold_sec: int = 900,
+    poll_interval_sec: int = 60, #300,
+    stale_threshold_sec: int = 120, #900,
     polling = False
 ):
     global _observer, _poller_thread

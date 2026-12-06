@@ -31,8 +31,10 @@ labels = {
         'PPLINE_OPER_SUCCESS_TXT': f'''
             <h3>Pipeline "<i>{{pp_name}}</i>" executado com sucesso </h3>{space}Iníciou em: {{sdate}}{space}Timesnamp: {{tstamp}}<br><br>{{success}}
         ''',
-        'SUCCESS_OPR_MSG': f'Mapeamento de {{count_records}} registos realizados com sucesso{e2e_footer}',
+        'SUCCESS_OPR_MSG': f'Mapeamento de {{count_records}} registos realizados com sucesso.{e2e_footer}',
+        'IN_SUCCESS_OPR_MSG': f'Pipeline "{{pp_name}}" executado com sucesso.<br>Resumo:{space}{{errs}} Erros{space}{{warns}} Advertencias{e2e_footer}',
         'ERROR_OPR_MSG': f'Erro ao buscar dados para o pipeline {{pp_name}} pelas {{sdate}} horas {e2e_footer}',
+        'IN_ERROR_OPR_MSG': f'Erro ao executar o Pipeline "{{pp_name}}".<br>Resumo:{space}{{errs}} Erros{space}{{warns}} Advertencias{e2e_footer}',
     },
     'EN': {
         'TBL_MAIN_HEAD': 'Ingested tables',
@@ -55,7 +57,9 @@ labels = {
         'PPLINE_OPER_SUCCESS_TXT': f'''
             <h3>Pipeline "<i>{{pp_name}}</i>" ran successfully </h3>{space}Start date: {{sdate}}{space}Timesnamp: {{tstamp}}<br><br>{{success}}
         ''',
-        'SUCCESS_OPR_MSG': f'Data Mapping run successfull for {{count_records}} records{e2e_footer}',
+        'SUCCESS_OPR_MSG': f'Data Mapping run successfull for {{count_records}} records.{e2e_footer}',
+        'IN_SUCCESS_OPR_MSG': f'Pipeline "{{pp_name}}" ran successfully.<br>Resumo:{space}{{errs}} Erros{space}{{warns}} Advertencias{e2e_footer}',
         'ERROR_OPR_MSG': f'Error while fetching records for {{pp_name}} at {{sdate}}{e2e_footer}',
+        'IN_ERROR_OPR_MSG': f'Error wihle running pipeline "{{pp_name}}".<br>Resumo:{space}{{errs}} Erros{space}{{warns}} Advertencias{e2e_footer}',
     },
 }

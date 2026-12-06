@@ -2,6 +2,10 @@ from flask_socketio import SocketIO, emit, Namespace
 from datetime import datetime
 from utils.FileVersionManager import FileVersionManager
 from os import getenv as env
+from internationalization.email import labels
+from os import getenv as env
+
+intl = labels[env('APP_LANG')]
 
 if env('ALLOW_ORIGINS_DOCKER'):
     origins = env('ALLOW_ORIGINS_DOCKER')
@@ -257,6 +261,7 @@ class OperationalPipelineMetadata:
         self.output_file = None
         self.input_file = None
         self.step_error = {}
+        self.step_traces = {}
         self.dest_auth_usr = None
         self.dest_auth_pwd = None
         self.timer = {}

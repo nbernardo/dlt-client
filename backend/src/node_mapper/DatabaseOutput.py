@@ -3,6 +3,16 @@ from controller.RequestContext import RequestContext, OperationalPipelineMetadat
 from utils.pipeline import NodeType
 from os import getenv as env
 from utils.logging.pipeline_logger_config import handle_pipeline_log
+from pathlib import Path
+import logging
+import warnings
+from services.pipeline.OperationPipeline import OperationPipeline
+from internationalization.email import labels
+from os import getenv as env
+from node_mapper.utils import email as EmailUtil
+
+
+intl = labels[env('APP_LANG')]
 
 class DatabaseOutput(TemplateNodeType):
     """ Bucket type mapping class """
@@ -45,6 +55,17 @@ class DatabaseOutput(TemplateNodeType):
 
                 context.transaction_trace[data['componentId']] = True
                 handle_pipeline_log(f'pipeline.success.conclusion', logger)
+
+                if context.operational_metadata.input_file:
+                    file_path = Path(context.operational_metadata.input_file)
+                    processed_name = file_path.with_name(context.operational_metadata.input_file.split('/')[-1].replace('lock.','completed.'))
+                    file_path.rename(processed_name)
+                
+                if context.operational_metadata.output_file:
+                    file_path = Path(context.operational_metadata.output_file)
+                    processed_name = file_path.with_name(context.operational_metadata.output_file.split('/')[-1].replace('lock.','completed.'))
+                    file_path.rename(processed_name)
+                
                 ...
             else:
                 if len(context.operational_metadata.timer.keys()) > 0:
@@ -113,5 +134,59 @@ class DatabaseOutput(TemplateNodeType):
             dataset_name=make_url(connection_url).database
         )
 
-        load_info = pipeline.run(read_json(source_file))
-        print(load_info)
+        #load_info = pipeline.run(read_json(source_file))
+        #print(load_info)
+        self.run_pipeline(pipeline, read_json(source_file))
+
+
+    def run_pipeline(self, pipeline, source):
+
+        context = self.context
+        from services.logging.LoggingService import PipelineLogForwarder
+        logger = self.context.operational_metadata.logger
+
+        forwarder = PipelineLogForwarder(logger)
+        forwarder.setLevel(logging.INFO)
+
+        logging.captureWarnings(True)
+        warnings.simplefilter("always")
+
+        dlt_logger = logging.getLogger("dlt")
+        warn_logger = logging.getLogger("py.warnings")
+        dlt_logger.addHandler(forwarder)
+        warn_logger.addHandler(forwarder)
+
+        try:
+            load_info = pipeline.run(source)
+            load_info.raise_on_failed_jobs()
+            handle_pipeline_log(
+                f"Pipeline succeeded: {load_info.dataset_name} "
+                f"(warnings: {forwarder.warning_count}, errors: {forwarder.error_count})",
+                logger,
+            )
+            
+            msg = intl['IN_SUCCESS_OPR_MSG']\
+                .replace('{pp_name}', context.pipeline_name)\
+                .replace('{errs}', str(forwarder.error_count))\
+                .replace('{warns}', str(forwarder.warning_count))
+            
+            EmailUtil.operation_success_email(context, msg)
+
+        except Exception as error:
+            forwarder.error_count += 1
+            handle_pipeline_log(f"Pipeline failed: {str(error)}", logger, error=True)
+
+            msg = intl['IN_ERROR_OPR_MSG']\
+                .replace('{pp_name}', context.pipeline_name)\
+                .replace('{errs}', str(forwarder.error_count))\
+                .replace('{warns}', str(forwarder.warning_count))
+
+            OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, msg)
+            raise
+        finally:
+
+            dlt_logger.removeHandler(forwarder)
+            warn_logger.removeHandler(forwarder)
+            logging.captureWarnings(False)
+            context.operational_metadata.step_traces['total_errors'] = forwarder.error_count
+            context.operational_metadata.step_traces['total_warns'] = forwarder.warning_count
