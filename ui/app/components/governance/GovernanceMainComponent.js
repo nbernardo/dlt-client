@@ -53,7 +53,6 @@ export class GovernanceMainComponent extends ViewComponent {
 	 */
 	serviceController;
 
-
 	async stBeforeInit(){
 		await Assets.import({ path: '/app/components/pipeline/styles/shared.css', type: 'css' });
 	}
@@ -95,4 +94,5 @@ export class GovernanceMainComponent extends ViewComponent {
 		await this.mappingController.saveCustomMapping();
 	}
 
+	async changeSourceTemplate(type){ await this.mappingController.init(type) }
 }
