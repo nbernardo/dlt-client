@@ -18,11 +18,11 @@ class FileOutput(TemplateNodeType):
     def __init__(self, data: dict, context: RequestContext = None, component_id = None):
         """ Initialize the instance """
 
-        if context.operational_metadata.transaction == 'STOP':
-            return
-
         if len(data.keys()) == 0: return
 
+        if context.operational_metadata.transaction == 'STOP':
+            return
+        
         try:
             
             self.context = context
@@ -53,7 +53,7 @@ class FileOutput(TemplateNodeType):
                 file_handled = False
 
                 if data['selectedOutputType'] == 'S3':
-                    file_handled = self.s3_upload(secrets, context.transaction_namespace, source_file, file_name)
+                    file_handled, _ = self.s3_upload(secrets, context.transaction_namespace, source_file, file_name)
                     if(file_handled != False): handle_pipeline_log(f'S3 file uploaded succesfully', logger, False)
                 if data['selectedOutputType'] == 'MFT':
                     file_handled = self.mft_sftpgo(secrets, source_file, f'/{context.transaction_namespace}/')
@@ -115,7 +115,7 @@ class FileOutput(TemplateNodeType):
         pwd = env('SECRET_KEY')
     
         if not(url) or not(user) or not(pwd) and not(secrets):
-            return False
+            return False, None
 
         if not(url) or not(user) or not(pwd) and secrets:
             user, pwd, url = self.get_params(secrets)
@@ -138,16 +138,19 @@ class FileOutput(TemplateNodeType):
                 client.make_bucket(bucket)
 
             client.fput_object(bucket, f'{folder}/{file}', source_file)
-            return True
+            return True, 'Upload run successfully'
         
         except Exception as err:
             error_msg = f'Error while uploading to S3: {str(err)}'
-            self.context.operational_metadata.step_error['FileOutput'] = error_msg
-            print(error_msg)
-            handle_pipeline_log(error_msg, self.context.operational_metadata.logger, True)
+
+            if hasattr(self, 'context'):
+                self.context.operational_metadata.step_error['FileOutput'] = error_msg
+                print(error_msg)
+                handle_pipeline_log(error_msg, self.context.operational_metadata.logger, True)
+
             if return_error:
                 return False, error_msg
-            return False
+            return False, error_msg
 
 
     def mft_sftpgo(self, secrets, local_file: str, remote_path: str):

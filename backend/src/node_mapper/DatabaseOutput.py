@@ -10,6 +10,7 @@ from services.pipeline.OperationPipeline import OperationPipeline
 from internationalization.email import labels
 from os import getenv as env
 from node_mapper.utils import email as EmailUtil
+from node_mapper.FileOutput import FileOutput
 
 
 intl = labels[env('APP_LANG')]
@@ -49,22 +50,30 @@ class DatabaseOutput(TemplateNodeType):
                 pipeline_name = context.pipeline_name
                 namespace = context.transaction_namespace
                 connection_name = data['outDBconnectionName']
-                source_file = context.operational_metadata.output_file
+                data_file = context.operational_metadata.output_file
 
-                self.json_to_database(pipeline_name, namespace, connection_name, source_file, data['destTable'])
+                self.json_to_database(pipeline_name, namespace, connection_name, data_file, data['destTable'])
 
                 context.transaction_trace[data['componentId']] = True
                 handle_pipeline_log(f'pipeline.success.conclusion', logger)
 
+                folder = 'received'
                 if context.operational_metadata.input_file:
-                    file_path = Path(context.operational_metadata.input_file)
-                    processed_name = file_path.with_name(context.operational_metadata.input_file.split('/')[-1].replace('lock.','completed.'))
-                    file_path.rename(processed_name)
+                    source_file = context.operational_metadata.input_file
+                    in_file_path = Path(context.operational_metadata.input_file)
+                    processed_name = in_file_path.with_name(context.operational_metadata.input_file.split('/')[-1].replace('lock.','completed.'))
+                    result, error_msg = FileOutput({}).s3_upload(None, context.transaction_namespace, source_file, source_file.rsplit('/')[-1].split('.',2)[-1], folder)
+                    in_file_path.rename(processed_name)
+                    handle_file_archiving_logs(result, context, error_msg, source_file)
                 
                 if context.operational_metadata.output_file:
-                    file_path = Path(context.operational_metadata.output_file)
-                    processed_name = file_path.with_name(context.operational_metadata.output_file.split('/')[-1].replace('lock.','completed.'))
+                    out_file = context.operational_metadata.output_file
+                    file_path = Path(out_file)
+                    processed_name = file_path.with_name(out_file.split('/')[-1].replace('lock.','completed.'))
+                    result, error_msg = FileOutput({}).s3_upload(None, context.transaction_namespace, out_file, out_file.rsplit('/')[-1].split('.',2)[-1], folder)
                     file_path.rename(processed_name)
+                    handle_file_archiving_logs(result, context, error_msg, out_file)
+
                 
                 ...
             else:
@@ -190,3 +199,11 @@ class DatabaseOutput(TemplateNodeType):
             logging.captureWarnings(False)
             context.operational_metadata.step_traces['total_errors'] = forwarder.error_count
             context.operational_metadata.step_traces['total_warns'] = forwarder.warning_count
+
+
+
+def handle_file_archiving_logs(result, context, error_msg, source_file):
+    if result == False:
+        handle_pipeline_log(error_msg, context.operational_metadata.logger, True)
+    else:
+        handle_pipeline_log(f'Archiving the received file: {source_file}', context.operational_metadata.logger, False)
