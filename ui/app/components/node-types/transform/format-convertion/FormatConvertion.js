@@ -2,6 +2,7 @@ import { WorkSpaceController } from "../../../../controller/WorkSpaceController.
 import { Workspace } from "../../../workspace/Workspace.js";
 import { AbstractNode } from "../../abstract/AbstractNode.js";
 import { InputAPI } from "../../api/InputAPI.js";
+import { Bucket } from "../../Bucket.js";
 import { NodeTypeInterface } from "../../mixin/NodeTypeInterface.js";
 import { InputConnectionType } from "../../types/InputConnectionType.js";
 
@@ -56,7 +57,7 @@ export class FormatConvertion extends AbstractNode {
 
 	/** @param { InputConnectionType<{}> } param0 */
 	onInputConnection({ type, data }){
-		if(type === InputAPI.name) this.showInputs = true;
+		if(type === InputAPI.name || type === Bucket.name) this.showInputs = true;
 		FormatConvertion.handleInputConnection(this, data, type);
 	}
 
