@@ -74,7 +74,7 @@ class DatabaseOutput(TemplateNodeType):
                     file_path.rename(processed_name)
                     handle_file_archiving_logs(result, context, error_msg, out_file)
 
-                
+                context.handle_operational_completion_checkpoint()
                 ...
             else:
                 if len(context.operational_metadata.timer.keys()) > 0:

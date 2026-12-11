@@ -690,8 +690,12 @@ def short_pipeline_list(namespace):
 @pipeline.route('/ppline/run/history/<namespace>/<status>', methods=['GET'])
 def get_run_history(namespace, status = None):
     from utils.metastore.PipelineCheckpoint import PipelineCheckpoint
+    from utils.pipeline.Enums import Checkpoint
+
+    operational_status = str(Checkpoint.OPER_COMPLET) if status == Checkpoint.DONE_DWH else None
+
     try:
-        run_history = PipelineCheckpoint.get_run_history(namespace, status)
+        run_history = PipelineCheckpoint.get_run_history(namespace, status, operational_status)
         return { 'error': False, 'result': { 'result': run_history } }
     except Exception as err:
         return { 'error': True, 'result': { 'result': str(err) } }

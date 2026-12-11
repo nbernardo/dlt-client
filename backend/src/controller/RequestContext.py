@@ -4,6 +4,8 @@ from utils.FileVersionManager import FileVersionManager
 from os import getenv as env
 from internationalization.email import labels
 from os import getenv as env
+from utils.metastore.PipelineCheckpoint import PipelineCheckpoint
+from utils.pipeline.Enums import Checkpoint
 
 intl = labels[env('APP_LANG')]
 
@@ -221,6 +223,45 @@ class RequestContext:
             'dataset_name': self.pipeline_metadata.dest_dw_name,
             'db_src_name': self.pipeline_metadata.db_src_name
         }
+    
+
+    def handle_operational_init_checkpoint(self, updt_time = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ')):
+
+        pipeline = self.pipeline_name
+        params = { 
+            'start_time': self.start_time, 
+            'updt_time': updt_time,
+            'namespace': self.transaction_namespace,
+            'status': Checkpoint.OPER_INIT,
+            'exec_id': self.pipeline_execution_id,
+            'storage_path': 'operational',
+        }
+        PipelineCheckpoint.persist(pipeline, params=params, namespace=self.transaction_namespace, stage_source=None)
+    
+
+    def handle_operational_completion_checkpoint(self, end_date = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ')):
+
+        pipeline = self.pipeline_name
+        params = { 
+            'start_time': self.start_time, 
+            'end_time': end_date, 
+            'cp_status': Checkpoint.OPER_COMPLET,
+            'exec_id': self.pipeline_execution_id
+        }
+        PipelineCheckpoint.update(pipeline, params=params)
+
+        
+    def handle_operational_fail_checkpoint(self, end_date = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ')):
+
+        pipeline = self.pipeline_name
+        params = { 
+            'start_time': self.start_time, 
+            'end_time': end_date, 
+            'cp_status': Checkpoint.FAILED,
+            'exec_id': self.pipeline_execution_id 
+        }
+        PipelineCheckpoint.update(pipeline, params=params)
+
         
 
     

@@ -64,6 +64,7 @@ class FileOutput(TemplateNodeType):
                     OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(error))
                     return
                 
+                context.handle_operational_completion_checkpoint()
 
             context.success_emitted = True
             handle_pipeline_log(f'pipeline.success.conclusion', logger)
@@ -74,6 +75,7 @@ class FileOutput(TemplateNodeType):
             EmailUtil.operation_success_email(context)
 
         except Exception as error:
+            context.handle_operational_fail_checkpoint()
             self.context.operational_metadata.step_error['FileOutput'] = str(error)
             self.notify_failure_to_ui('FileOutput',error)
             OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(error))

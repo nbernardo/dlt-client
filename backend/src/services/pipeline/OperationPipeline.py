@@ -15,7 +15,10 @@ JOB_RETRY_COUNT = int(env('JOB_RETRY_COUNT')) - 1 if int(env('JOB_RETRY_COUNT'))
 
 def prepare_context(pipeline_details, namespace, logger = None) -> RequestContext:
     import ast
+    from services.pipeline.DltPipeline import create_execution_id
+
     context = RequestContext()
+    context.pipeline_execution_id = create_execution_id()
     context.pipeline_name = pipeline_details['result'][0][0]
     context.connections = json.loads(json.loads(pipeline_details['result'][0][1]))
     context.transaction_namespace = namespace
@@ -33,6 +36,8 @@ def prepare_context(pipeline_details, namespace, logger = None) -> RequestContex
     if logger: 
         context.operational_metadata.logger = logger
 
+    context.handle_operational_init_checkpoint()
+    
     return context
 
 

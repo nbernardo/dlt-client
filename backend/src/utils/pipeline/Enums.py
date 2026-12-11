@@ -31,6 +31,8 @@ class Checkpoint(StrEnum):
     STAGED = 'STAGED'
     MANUAL = 'MANUAL_RUN'
     ARCHIVE = 'ARCHIVED'
+    OPER_COMPLET = 'COMPLETED_OPER'
+    OPER_INIT = 'INITED_OPER'
 
     TIME_UNSET = 'UNSET'
     # TIME_FROM_BASTION -> Means that the pipeline run status was update from bastion, but no real time was set yeat

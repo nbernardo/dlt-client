@@ -168,7 +168,7 @@ class PipelineCheckpoint:
 
 
     @staticmethod
-    def get_run_history(namespace, status = None):
+    def get_run_history(namespace, status = None, oper_status = None):
 
         from utils.duckdb_util import DuckdbUtil
         import json
@@ -177,16 +177,21 @@ class PipelineCheckpoint:
         # checkpoint variables creates the checkpoint table used in the query
         checkpoint = PipelineCheckpoint._get_table().to_arrow()
 
+        or_status = f" OR cp.status = '{oper_status}'" if oper_status else ''
+
         query = f"""
             SELECT * FROM (
                 SELECT DISTINCT ON (cp.id) cp.*
                 FROM main.ppline_schedule ps
                 RIGHT JOIN checkpoint cp ON ps.ppline_name = cp.pipeline
-                WHERE cp.status = '{status if status else 'FAILED'}' AND cp.namespace = '{namespace}'
+                WHERE (cp.status = '{status if status else 'FAILED'}' {or_status})
+                        AND cp.namespace = '{namespace}'
                 ORDER BY cp.id, TRY_CAST(cp.update_time AS TIMESTAMP) DESC
             )
             ORDER BY TRY_CAST(update_time AS TIMESTAMP) DESC
         """
+        print('THE QUERY IS')
+        print(query)
         result = cnx.query(query).df()
 
         return json.loads(result.to_json(orient="records"))
