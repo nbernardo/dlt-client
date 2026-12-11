@@ -109,7 +109,7 @@
 										<td>{item.update_time}</td>
 										<td style="width:110px; text-align: right;" class="re-run-cell">
 											<span id="rerun-icon-{item.id}" class="is-operation-{item.isOperational}" style="justify-content: center;">
-												<i onclick="component.immediateRun('{item.pipelineUniqueName}','{item.id}')" title="Rerun pipeline"
+												<i onclick="component.immediateRun('{item.pipelineUniqueName}','{item.id}', '{item.sourceStorage}')" title="Rerun pipeline"
 													class="fas fa-play" style="color: green; cursor: pointer;" title="Replay"></i>											</span>
 										</td>
 									</tr>
