@@ -9,6 +9,7 @@ from utils.logging.pipeline_logger_config import handle_pipeline_log
 from os import getenv as env
 from services.pipeline.OperationPipeline import OperationPipeline
 from node_mapper.utils import email as EmailUtil
+from services.pipeline.DltPipeline import create_execution_id
 
 class FileOutput(TemplateNodeType):
     """
@@ -23,6 +24,7 @@ class FileOutput(TemplateNodeType):
         if context.operational_metadata.transaction == 'STOP':
             return
         
+        rerun_id = None
         try:
             
             self.context = context
@@ -43,14 +45,18 @@ class FileOutput(TemplateNodeType):
                     Workspace.handle_pipeline_schedule(settings, context.user, context.pipeline_name)
             
             else:
-
                 secrets = SecretManager.get_secret(context.transaction_namespace, data['selectedSecret'])
-                handle_pipeline_log(f'Fetched file output repo credentials', logger, False)
-                handle_pipeline_log(f'The output repository is {data['selectedOutputType']}', logger, False)
 
-                source_file = context.operational_metadata.output_file
-                file_name = source_file.split('/')[-1]
-                file_handled = False
+                if context.operational_metadata.is_rerun():
+                    rerun_id = create_execution_id()
+                    self.rerun_id = rerun_id
+                    handle_pipeline_log(f'RerunRef({rerun_id}) - Pipeline rerun started', logger)
+                else:
+                    handle_pipeline_log(f'Fetched file output repo credentials', logger, False)
+                    handle_pipeline_log(f'The output repository is {data['selectedOutputType']}', logger, False)
+
+                source_file = context.operational_metadata.output_file.replace('%%','')
+                file_name, file_handled = source_file.split('/')[-1], False
 
                 if data['selectedOutputType'] == 'S3':
                     file_handled, _ = self.s3_upload(secrets, context.transaction_namespace, source_file, file_name)
@@ -67,7 +73,12 @@ class FileOutput(TemplateNodeType):
                 context.handle_operational_completion_checkpoint()
 
             context.success_emitted = True
-            handle_pipeline_log(f'pipeline.success.conclusion', logger)
+
+            if context.operational_metadata.is_rerun():
+                handle_pipeline_log(f'RerunRef({rerun_id}) - Pipeline rerun completed', logger)
+                handle_pipeline_log(f'RerunRef({rerun_id}) - pipeline.success.conclusion', logger)
+            else:
+                handle_pipeline_log(f'pipeline.success.conclusion', logger)
 
             self.notify_completion_to_ui()
             context.emit_ppsuccess()
@@ -75,7 +86,10 @@ class FileOutput(TemplateNodeType):
             EmailUtil.operation_success_email(context)
 
         except Exception as error:
+            handle_pipeline_log(f'Error while rerunning the pipeline: {str(error)}', logger, True)
             context.handle_operational_fail_checkpoint()
+            if context.operational_metadata.is_rerun():
+                handle_pipeline_log(f'RerunRef({rerun_id}) - Error while rerunning the pipeline: {str(error)}', logger, True)
             self.context.operational_metadata.step_error['FileOutput'] = str(error)
             self.notify_failure_to_ui('FileOutput',error)
             OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(error))
@@ -148,6 +162,7 @@ class FileOutput(TemplateNodeType):
             if hasattr(self, 'context'):
                 self.context.operational_metadata.step_error['FileOutput'] = error_msg
                 print(error_msg)
+                if self.rerun_id: error_msg = f'RerunRef{self.rerun_id} - {error_msg}'
                 handle_pipeline_log(error_msg, self.context.operational_metadata.logger, True)
 
             if return_error:
@@ -181,6 +196,8 @@ class FileOutput(TemplateNodeType):
         except Exception as err:
             error_msg = f"Error while uploading the file into MFT - SFTPgo: {str(err)}"
             print(error_msg)
+
+            if self.rerun_id: error_msg = f'RerunRef{self.rerun_id} - {error_msg}'
             handle_pipeline_log(error_msg, self.context.operational_metadata.logger, True)
             self.context.operational_metadata.step_error['FileOutput'] = error_msg
             return False

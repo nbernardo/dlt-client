@@ -13,12 +13,12 @@ SUCCESS_RUN_MESSAGE = 'Pipeline run terminated successfully'
 DW_WAIT_SEC = int(env('STAGE_TO_DW_WAIT_SEC'))
 JOB_RETRY_COUNT = int(env('JOB_RETRY_COUNT')) - 1 if int(env('JOB_RETRY_COUNT')) > 0 else 1
 
-def prepare_context(pipeline_details, namespace, logger = None) -> RequestContext:
+def prepare_context(pipeline_details, namespace, logger = None, exec_id = None) -> RequestContext:
     import ast
     from services.pipeline.DltPipeline import create_execution_id
 
     context = RequestContext()
-    context.pipeline_execution_id = create_execution_id()
+    context.pipeline_execution_id = exec_id or create_execution_id()
     context.pipeline_name = pipeline_details['result'][0][0]
     context.connections = json.loads(json.loads(pipeline_details['result'][0][1]))
     context.transaction_namespace = namespace
@@ -36,8 +36,6 @@ def prepare_context(pipeline_details, namespace, logger = None) -> RequestContex
     if logger: 
         context.operational_metadata.logger = logger
 
-    context.handle_operational_init_checkpoint()
-    
     return context
 
 
@@ -75,15 +73,29 @@ class OperationPipeline:
 
 
     @staticmethod
-    def run_pipeline_job_sync(ppline_path: str, namespace, lead_pipeline=None, exec_id=None, sched_time=None, user=None):
+    def run_pipeline_job_sync(
+        ppline_path: str, 
+        namespace, 
+        lead_pipeline=None, 
+        exec_id=None, 
+        sched_time=None, 
+        user=None,
+        source_storage=None
+    ):
         
         param_list = { 'exp_backoff': 1, 'sched_time': sched_time, 'req_user': user }
         if(exec_id): param_list = { **param_list, 'exec_id': exec_id, 'manual_run': True }
-        asyncio.run(OperationPipeline.run_pipeline_job(ppline_path, namespace, param_list=param_list))
+        asyncio.run(OperationPipeline.run_pipeline_job(
+                ppline_path, 
+                namespace, 
+                param_list=param_list,
+                source_storage=source_storage
+            )
+        )
 
 
     @staticmethod
-    async def run_pipeline_job(ppline_path, namespace, param_list: dict = {'exp_backoff': 1, 'req_user': None}):
+    async def run_pipeline_job(ppline_path, namespace, param_list = {'exp_backoff': 1, 'req_user': None}, source_storage = None):
         from services.admin.DataFlowService import DataFlowService
         ppline_path = str(ppline_path).split('/')
         namespace = namespace or ppline_path[-2]
@@ -91,7 +103,10 @@ class OperationPipeline:
         pipeline_details = DataFlowService.get_data_flow(namespace, ppline_path[-1])
         from controller.pipeline import parse_node
 
-        context = prepare_context(pipeline_details, namespace)
+        context = prepare_context(pipeline_details, namespace, exec_id=param_list.get('exec_id'))
+        if source_storage:
+            context.operational_metadata.output_file = source_storage
+        
         parse_node(context.connections, context.node_params, {}, context, [])
 
         return pipeline_details

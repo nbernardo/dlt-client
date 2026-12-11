@@ -84,7 +84,10 @@ class PipelineCheckpoint:
                     (start_time='{params.get('start_time')}' AND storage_path='{params.get('storage_path')}' AND pipeline='{pipeline}') 
                     or (id LIKE '{params.get('exec_id').strip()}%')"""
                 values = { 
-                    'status': f"'{params.get('cp_status')}'", 'update_time': f"'{datetime.now().timestamp()}'", 'retry_count': f"'{retry_count}'"
+                    'status': f"'{params.get('cp_status')}'", 
+                    'update_time': f"'{datetime.now().timestamp()}'", 
+                    'retry_count': f"'{retry_count}'",
+                    'stage_source': f"'{params.get('stage_source')}'"
                 }
                 
             else:
@@ -190,8 +193,6 @@ class PipelineCheckpoint:
             )
             ORDER BY TRY_CAST(update_time AS TIMESTAMP) DESC
         """
-        print('THE QUERY IS')
-        print(query)
         result = cnx.query(query).df()
 
         return json.loads(result.to_json(orient="records"))

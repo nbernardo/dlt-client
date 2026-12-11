@@ -23,6 +23,9 @@ class FormatConvertion(TemplateNodeType):
 
         if data['componentId'] in context.transaction_trace:
             return
+        
+        if context.operational_metadata.is_rerun():
+            return #Nothing to be processed at this level, passed down to the next node
 
         try:
             if context.operational_metadata.source_type == \

@@ -41,8 +41,10 @@ class SourceMapper(TemplateNodeType):
         try:
             self.context = context
 
-            
             if len(errors) > 0: return
+            
+            if context.operational_metadata.is_rerun():
+                return #Nothing to be processed at this level, passed down to the next node
 
             self.component_id = data['componentId']
 
@@ -51,7 +53,7 @@ class SourceMapper(TemplateNodeType):
             handle_pipeline_log(f'Fetching pipeline details', logger, False)
 
             if context.operational_metadata.transaction == True:
-
+                context.handle_operational_init_checkpoint()
                 # Timestamp format 'YYYY-MM-DD HH:MM:SS.sss-HH:MM' (no space before offset, colon included)
                 # works natively for both PostgreSQL (TIMESTAMPTZ) and MySQL 8.0.19+ (TIMESTAMP/DATETIME).
                 # TODO: For Oracle use `TIMESTAMP 'YYYY-MM-DD HH:MM:SS.sss -HH:MM'`, 

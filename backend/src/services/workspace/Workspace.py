@@ -894,7 +894,14 @@ class Workspace:
 
 
     @staticmethod
-    def schedule_pipeline_job(namespace = None, ppline=None, immediate=False, exec_id=None, user=None):
+    def schedule_pipeline_job(
+        namespace = None, 
+        ppline=None, 
+        immediate=False, 
+        exec_id=None, 
+        user=None,
+        source_storage=None
+    ):
         from utils.app_util import is_main_instance
         if not(is_main_instance()): return
         
@@ -911,7 +918,7 @@ class Workspace:
         if len(list(schedules.items())) >= 0 and immediate:
             logging.info(f'Manual Run - In the schedule Job With {len(list(schedules.items()))} and {immediate}')
             file_path = f'{namespace}/{ppline}'
-            _run_async(DltPipeline.run_pipeline_job_sync, file_path, namespace, exec_id=exec_id, user=user)
+            _run_async(DltPipeline.run_pipeline_job_sync, file_path, namespace, exec_id=exec_id, user=user,source_storage=source_storage)
             
         else:
             from node_mapper.SourceMapper import SourceMapper

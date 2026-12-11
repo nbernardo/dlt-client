@@ -30,6 +30,7 @@ class Bucket(TemplateNodeType):
             
             if data.get('operational'):
                 if context.operational_metadata.transaction == True:
+                    context.handle_operational_init_checkpoint()
                     if context.operational_metadata.input_file and \
                         str(context.operational_metadata.input_file or '').endswith('.json'):
 

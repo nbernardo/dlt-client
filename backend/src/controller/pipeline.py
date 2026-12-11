@@ -713,7 +713,11 @@ def immediate_pipeline_action(namespace, pipeline, exec_id = None):
         else:
             logging.info('Manual Run - in the controller')
             user = request.get_json().get('user')
-            DltPipeline.immediate_run(namespace, pipeline, exec_id, user)
+            source_storage = request.get_json().get('sourceStorage')
+            DltPipeline.immediate_run(namespace, pipeline, exec_id, user, source_storage)
+            
+            if(source_storage):
+                return { 'error': False, 'result': { 'result': 'operation_sent' } }        
         return { 'error': False, 'result': { 'result': 'Pipeline run in progress' } }
     except Exception as err:
         return { 'error': True, 'result': { 'result': err } }

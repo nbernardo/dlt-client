@@ -442,11 +442,21 @@ class DltPipeline:
     job_refs = {}
 
     @staticmethod
-    def run_pipeline_job_sync(file_path: str, namespace, lead_pipeline=None, exec_id=None, sched_time=None, user=None):
+    def run_pipeline_job_sync(
+        file_path: str, 
+        namespace, 
+        lead_pipeline=None, 
+        exec_id=None, 
+        sched_time=None, 
+        user=None,
+        source_storage=None
+    ):
         
-        if file_path.startswith(SourceMapper.operational):
+        if file_path.startswith(SourceMapper.operational) or source_storage:
             from services.pipeline.OperationPipeline import OperationPipeline
-            OperationPipeline.run_pipeline_job_sync(file_path, namespace, lead_pipeline, exec_id, sched_time, user)
+            OperationPipeline.run_pipeline_job_sync(
+                file_path, namespace, lead_pipeline, exec_id, sched_time, user, source_storage=source_storage
+            )
             return
 
         if sched_time:
@@ -782,10 +792,12 @@ class DltPipeline:
 
 
     @staticmethod
-    def immediate_run(namespace, ppline, exec_id = None, user = None):
+    def immediate_run(namespace, ppline, exec_id = None, user = None, source_storage = None):
         from services.workspace.Workspace import Workspace
         logging.info('Manual Run - in DltPipeline')
-        Workspace.schedule_pipeline_job(namespace, ppline, immediate=True, exec_id=exec_id, user=user)
+        Workspace.schedule_pipeline_job(
+            namespace, ppline, immediate=True, exec_id=exec_id, user=user, source_storage=source_storage
+        )
                         
 
     @staticmethod

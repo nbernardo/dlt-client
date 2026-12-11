@@ -239,14 +239,20 @@ class RequestContext:
         PipelineCheckpoint.persist(pipeline, params=params, namespace=self.transaction_namespace, stage_source=None)
     
 
-    def handle_operational_completion_checkpoint(self, end_date = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ')):
+    def handle_operational_completion_checkpoint(
+            self, 
+            end_date = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ'),
+
+            ):
 
         pipeline = self.pipeline_name
+        output_file = self.operational_metadata.output_file
         params = { 
             'start_time': self.start_time, 
             'end_time': end_date, 
             'cp_status': Checkpoint.OPER_COMPLET,
-            'exec_id': self.pipeline_execution_id
+            'exec_id': self.pipeline_execution_id,
+            'stage_source': f'%%{output_file}%%' if output_file else ''
         }
         PipelineCheckpoint.update(pipeline, params=params)
 
@@ -254,11 +260,13 @@ class RequestContext:
     def handle_operational_fail_checkpoint(self, end_date = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ')):
 
         pipeline = self.pipeline_name
+        output_file = self.operational_metadata.output_file
         params = { 
             'start_time': self.start_time, 
             'end_time': end_date, 
             'cp_status': Checkpoint.FAILED,
-            'exec_id': self.pipeline_execution_id 
+            'exec_id': self.pipeline_execution_id,
+            'stage_source': f'%%{output_file}%%' if output_file else ''
         }
         PipelineCheckpoint.update(pipeline, params=params)
 
@@ -312,3 +320,8 @@ class OperationalPipelineMetadata:
         self.data_type = None
         self.last_run = None
         self.success_msg = None
+
+    
+    def is_rerun(self):
+        output_file = (self.output_file or '')
+        return output_file.startswith('%%') and output_file.endswith('%%')

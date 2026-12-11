@@ -47,6 +47,7 @@ class InputAPI(TemplateNodeType):
             # In case it's a hook kind of API then it does not go to regular flow            
             if data['apiType'] == OperationalPipelineMetadata.HOOK_TYPE:
                 if context.operational_metadata.transaction == True:
+                    context.handle_operational_init_checkpoint()
                     #context.operational_metadata.input_file
                     if context.operational_metadata.input_file:
                         source_file = context.operational_metadata.input_file
