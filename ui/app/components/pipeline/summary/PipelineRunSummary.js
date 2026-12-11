@@ -166,12 +166,17 @@ export class PipelineRunSummary extends ViewComponent {
 	static parseRunListResult(row){
 
 		let { start_time: startTime, update_time: upTime } = row;
+		const isOperational = startTime.indexOf('-') >= 0;
 		
-		row.start_time = new Date(startTime * 1000).toISOString().split('.')[0].replace('T',' '), 
+		row.start_time = isOperational 
+			? startTime 
+			: new Date(startTime * 1000).toISOString().split('.')[0].replace('T',' ');
+
 		row.update_time = new Date(upTime * 1000).toISOString().split('.')[0].replace('T',' ');
 		row.pipelineUniqueName = row.pipeline;
 		row.pipeline = StringUtil.snakeToCamel(row.pipeline);
 		row.status = row.manual_run_count > 0 ? runStatus.MANUAL_FAIL : row.status;
+		row['isOperational'] = isOperational;
 
 		return row;
 	}

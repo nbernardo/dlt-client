@@ -1,3 +1,6 @@
+<style>
+	.is-operation-false { display: none !important; }
+</style>
 <div class="componentui-main-container @cmpInternalId">
 	<h2 class="sr-only">Data Dictionary and Role-Based Access Control Manager</h2>
 
@@ -105,6 +108,9 @@
 										<td>{item.start_time}</td>
 										<td>{item.update_time}</td>
 										<td style="width:110px; text-align: right;" class="re-run-cell">
+											<span id="rerun-icon-{item.id}" class="is-operation-{item.isOperational}" style="justify-content: center;">
+												<i onclick="component.immediateRun('{item.pipelineUniqueName}','{item.id}')" title="Rerun pipeline"
+													class="fas fa-play" style="color: green; cursor: pointer;" title="Replay"></i>											</span>
 										</td>
 									</tr>
 								</tbody>
