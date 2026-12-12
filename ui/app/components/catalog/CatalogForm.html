@@ -25,7 +25,7 @@
             <div class="form-group database-settings-type">
               <label>Type:</label>
               <div>
-                <input type="radio" name="dbSettingType" value="1" onclick="component.changeType(this.value)"> Database
+                <input type="radio" name="dbSettingType" value="1" onclick="component.changeType(this.value)"> Database/Remote access
                 <input type="radio" name="dbSettingType" value="2" onclick="component.changeType(this.value)"> Secrets group
               </div>
             </div>
@@ -108,14 +108,39 @@
                     <option value="mssql-database-plugin">SQL Server</option>
                     <option value="mysql-database-plugin">MySQL</option>
                     <option value="oracle-database-plugin">Oracle</option>
+                    <option value="remote-access">Remote server copy</option>
                   </select>
                 </div>
-                
-                <div class="form-group required-db-field">
+
+                <div class="form-group required-db-field" style="display: none;">
                   <label>Host</label>
                   <input type="text" (value)="dbHost" placeholder="db.example.com">
                 </div>
-                <div class="form-group required-db-field">
+                <div class="form-group required-db-field" style="display: none;"></div>
+                <div class="form-group remote-config" style="display: none;">
+                  <label>Remote server</label>
+                  <input (value)="remoteAddr" style="height: 33px; padding: 4px;">
+                </div>
+                <div class="form-group remote-config" style="display: none;"></div>
+
+                <div class="form-group remote-config" style="display: none;">
+                  <label>Server username</label>
+                  <input (value)="remoteUser" style="height: 33px; padding: 4px;">
+                </div>
+                <div class="form-group remote-config" style="display: none;">
+                  <label>Server Password</label>
+                  <div style="display: flex;" class="remove-server-user-pwd">
+                    <input (value)="remotePassword" type="password" class="remove-server-user-pwd" style="flex: 1;">
+                    <img src="app/assets/imgs/view-svgrepo-com.svg" style="width: 20px;" onclick="component.viewSecretValue('remove-server-user-pwd')">
+                  </div>
+                </div>
+
+                
+                <div class="form-group required-db-field no-remote-config">
+                  <label>Host</label>
+                  <input type="text" (value)="dbHost" placeholder="db.example.com">
+                </div>
+                <div class="form-group required-db-field no-remote-config">
                   <table style="margin-top: -5px;">
                     <tr style="padding-top: 5px;">
                       <td><label>Port</label></td>
@@ -154,30 +179,30 @@
                     </tr>
                   </table>
                 </div>
-                <div class="form-group required-db-field">
+                <div class="form-group required-db-field no-remote-config">
                   <label (showIf)="!self.showServiceNameLbl">Database Name</label>
                   <label (showIf)="self.showServiceNameLbl">Service Name</label>
                   <input (value)="dbName" type="text" placeholder="e.g. sales">
                 </div>
-                <div class="form-group">
+                <div class="form-group no-remote-config">
                   <label>Database user</label>
                   <input (value)="dbUser" type="text" placeholder="e.g. dbreaduser">
                 </div>
 
-                <div class="form-group" (showIf)="self.showKeyFileFields">
+                <div class="form-group no-remote-config" (showIf)="self.showKeyFileFields">
                   <label>
                     Auth files
                     <input type="checkbox" onclick="component.showHideWalletFields(this.checked)">
                   </label>
                   <input class="oracle-wallet-element no-required" (value)="walletFile" style="height: 33px; padding: 4px; display: none;" type="file">
                 </div>
-                <div class="form-group" (showIf)="self.showKeyFileFields">
+                <div class="form-group no-remote-config" (showIf)="self.showKeyFileFields">
                   <label class="oracle-wallet-element no-required" style="display: none;">Passphrase</label>
                   <input class="oracle-wallet-element no-required" style="display: none;" (value)="walletPassword" type="password">
                 </div>
                 
-                <div style="margin-top: 8px; font-weight: bold;">SECRETS</div>
-                <div></div>
+                <div class="no-remote-config" style="margin-top: 8px; font-weight: bold;">SECRETS</div>
+                <div class="no-remote-config before-secrets"></div>
                 <!--
                 <div class="form-group">
                   <label>Username Env Var</label>

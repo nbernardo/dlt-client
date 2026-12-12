@@ -47,6 +47,9 @@ export class CatalogForm extends ViewComponent {
 	dbConnectionParams = '';
 	checkConnection = '';
 	walletPassword;
+	remoteUser;
+	remoteAddr;
+	remotePassword;
 	walletFile;
 	connectionName;
 	
@@ -436,7 +439,7 @@ export class CatalogForm extends ViewComponent {
 						]
 					};
 				}else{
-					dbConfig = this.getDBConfig();
+					dbConfig = this.getSecConfig();
 				}
 				updatingSecret = this.getUpdatingSecret();
 				if(updatingSecret.updatingId && this.isNewSecret)
@@ -459,23 +462,26 @@ export class CatalogForm extends ViewComponent {
 				this.updateLeftMenuSecretList({...updatingSecret, showTestConnection: true, db: true });
 			else if (apiSettings !== null)
 				this.updateLeftMenuSecretList({...apiSettings, name: this.apiConnName.value, api: true });
-		}else{
+		}else
 			AppTemplate.toast.error('Please fill all required field');
-		}
 	}
 
-	getDBConfig = () => ({
-		'plugin_name': this.dbEngine.value,
-		'connection_url': 'postgresql://{{username}}:{{password}}@{{host}}:{{port}}/{{dbname}}',
-		'verify_connection': false,
-		'username': this.dbUser.value,
-		'password': this.firstValue.value,
-		'dbname': this.dbName.value,
-		'host': this.dbHost.value,
-		'port': this.dbPort.value,
-		'connectionName': this.connectionName.value,
-		'dbConnectionParams': this.dbConnectionParams.value,
-	})
+	getSecConfig = () => (
+		this.dbEngine.value === 'remote-access' 
+		? { url: this.remoteAddr.value, usr: this.remoteUser.value, pdw: this.remotePassword.value }
+		: {
+			'plugin_name': this.dbEngine.value,
+			'connection_url': 'postgresql://{{username}}:{{password}}@{{host}}:{{port}}/{{dbname}}',
+			'verify_connection': false,
+			'username': this.dbUser.value,
+			'password': this.firstValue.value,
+			'dbname': this.dbName.value,
+			'host': this.dbHost.value,
+			'port': this.dbPort.value,
+			'connectionName': this.connectionName.value,
+			'dbConnectionParams': this.dbConnectionParams.value,
+		}
+	)
 
 	getOracleDN = async () => {
 		if(this.dbHost.value == '' || this.dbPort.value == '' || this.dbName.value == '')

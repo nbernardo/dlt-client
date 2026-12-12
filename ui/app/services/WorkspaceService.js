@@ -380,14 +380,14 @@ export class WorkspaceService extends BaseService {
         AppTemplate.toast.error(result.result);
     }
 
-    static async testDbConnection(secret, existing) {
+    static async testDbConnection(secret, existing, isRemoteCon) {
 
         const url = existing ? '/workspace/connection/exists/test' : '/workspace/connection/test';
-        const response = await $still.HTTPClient.post(url, JSON.stringify({ ...secret }), HTTPHeaders.JSON);
+        const response = await $still.HTTPClient.post(url, JSON.stringify({ ...secret, isRemoteCon }), HTTPHeaders.JSON);
         const result = await response.json();
         
         if (response.ok && !result.error){
-            AppTemplate.toast.success('DB Connection was successful');
+            AppTemplate.toast.success(isRemoteCon ? result.result : 'DB Connection was successful');
             return true;
         }
         AppTemplate.toast.error(result.result);
