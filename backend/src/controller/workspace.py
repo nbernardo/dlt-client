@@ -576,26 +576,43 @@ def get_ssl_dn(host, port):
 
 @workspace.route('/workspace/connection/<exists_conn>/test', methods=['POST'])
 @workspace.route('/workspace/connection/test', methods=['POST'])
-def test_sql_db_connections(exists_conn = None):
+def test_server_connections(exists_conn = None):
 
     payload = request.get_json()
-    config = payload['dbConfig']
+    config = payload.get('dbConfig')
+    remote_server = payload.get('remoteServer')
 
-    if(exists_conn == None):
+    if(exists_conn == None and not(remote_server) and config):
         if('val1-db' in payload['env']):
             config['password'] = payload['env']['val1-db']
 
         if('key1-secret' in payload['env']):
             config['password'] = payload['env']['key1-secret']
-    
-    # To handle edge case of retesting existing 
-    # connection/secret that is not Oracle type
-    if 'dbConnectionParams' not in config:
-        config['dbConnectionParams'] = ''
 
-    dbengine = str(config['plugin_name']).split('-')[0]
+    if remote_server:
+        from services.remote_access.RemoteAccessService import RemoteAccessService
 
-    result = SQLDatabase.test_sql_connection(dbengine, config)
+        settings = { 
+            'isTest': True,
+            'secret': {
+                'host': remote_server.get('url'), 
+                'usr': remote_server.get('usr'), 
+                'pwd': remote_server.get('pdw')
+            }
+        }
+
+        result = RemoteAccessService().scp_process(settings)
+        return result
+
+    else:   
+        if config: 
+            # To handle edge case of retesting existing 
+            # connection/secret that is not Oracle type
+            if 'dbConnectionParams' not in config:
+                config['dbConnectionParams'] = ''
+
+            dbengine = str(config['plugin_name']).split('-')[0]
+            result = SQLDatabase.test_sql_connection(dbengine, config)
     
     return result
 
