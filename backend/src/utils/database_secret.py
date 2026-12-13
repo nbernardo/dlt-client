@@ -21,6 +21,15 @@ def create_sql_db_secret(namespace, config, sec_managet: SecretManagerType, dben
     )
 
 
+def create_remote_server_secret(namespace, config, sec_managet: SecretManagerType, type, path):
+
+    sec_managet.vault_instance.secrets.kv.v2.create_or_update_secret(
+        path=f'main/db/{path}',
+        secret={ **config, 'type': type },
+        mount_point=namespace
+    )
+
+
 def parse_connection_string(dbengine, config):
 
     query_string, oracle_dsn_descrptr = '', False

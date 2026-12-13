@@ -13,18 +13,17 @@ class RemoteAccessService:
         ssh = paramiko.SSHClient()
         ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
 
-        host, usr, pwd = None, None, None
-
-        s = settings.get('secret')
+        [url, usr, pwd, s] = [None, None, None, settings.get('secret')]
 
         if s:
-            [host, usr, pwd] = [s.get('host'), s.get('usr'), s.get('pwd')]
-           
+            [url, usr, pwd] = [s.get('host'), s.get('usr'), s.get('pwd')]
+        url = url.split('/',1)
         try:
-            ssh.connect(host, username=usr, password=pwd, timeout=15)
+            ssh.connect(url[0], username=usr, password=pwd, timeout=15)
             with SCPClient(ssh.get_transport()) as scp:
                 test_file = f'test{str(time.time())}.txt'
                 file_name = settings.get('file_name', test_file)
+                folder_path = url[1] if len(url) > 1 else 'tmp'
 
                 # Only when testing connection against the remote server for SCP
                 if(file_name == test_file and not(settings.get('isTest'))):
@@ -32,9 +31,13 @@ class RemoteAccessService:
                 if(file_name == test_file):
                     with open(test_file, "w") as f:
                         f.write("SCP test successful!")
-                        scp.put(file_name, f'/tmp/{test_file}')
-                        if(file_name == test_file): ssh.exec_command(f'rm /tmp/{test_file}')
+                        scp.put(file_name, f'/{folder_path}/{test_file}')
+                        if(file_name == test_file): ssh.exec_command(f'rm /{folder_path}/{test_file}')
                     Path(test_file).unlink(missing_ok=True)
+                else:
+                    if(len(url) > 1):
+                        scp.put(file_name, f'/{folder_path}/{test_file}')
+                    ...
 
                 return { 'result': f'Remote connection worked successfully', 'error': False }
         

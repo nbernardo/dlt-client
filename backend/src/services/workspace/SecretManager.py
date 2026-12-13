@@ -154,9 +154,15 @@ class SecretManager(SecretManagerType):
                 SecretManager.save_secrets_metadata(namespace, api_metadata)
         
             
+    def create_remote_access_secret(namespace, config, path):
+        # Reuses the same namespace as the DB secrets, hance calls the same 
+        SecretManager.db_secrete_obj.create_remote_server_secret(namespace, config, SecretManager, 'Remote', path)
+        SecretManager.save_secrets_metadata(namespace, { 'URL' : config['url'] })
+
+
     def create_db_secret(namespace, params: dict, path):
 
-        config = params['dbConfig']
+        config = params['secConfig']
 
         if('val1-db' in params['env']):
             config['password'] = params['env']['val1-db']
