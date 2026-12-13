@@ -1,0 +1,106 @@
+<!-- Ficheiro SAP -->
+<?xml version="1.0" encoding="UTF-8"?>
+<MNDTImf:InputMandateFile xmlns:MNDTImf="urn:MNDTImf:xsd:$MPEMndt">
+	<MNDTImf:SndgInst>BPDTAOL0</MNDTImf:SndgInst>
+	<MNDTImf:RcvgInst>CCAAAOL0</MNDTImf:RcvgInst>
+	<MNDTImf:UltmtCdtrId>AO9610918344</MNDTImf:UltmtCdtrId>
+	<MNDTImf:FileRef>D202611100000010</MNDTImf:FileRef>
+	<MNDTImf:SrvcId>ADC</MNDTImf:SrvcId>
+	<MNDTImf:TstCode>T</MNDTImf:TstCode>
+	<MNDTImf:FType>IMF</MNDTImf:FType>
+	<MNDTImf:FDtTm>2026-11-10T10:40:01Z</MNDTImf:FDtTm>
+	<MNDTImf:Num009CAPBlk>0</MNDTImf:Num009CAPBlk>
+	<MNDTImf:Num009SAPBlk>1</MNDTImf:Num009SAPBlk>
+	<MNDTImf:Num012CAPBlk>0</MNDTImf:Num012CAPBlk>
+	<MNDTImf:Num012SAPBlk>0</MNDTImf:Num012SAPBlk>
+	<MNDTImf:Num010Blk>0</MNDTImf:Num010Blk>
+	<MNDTImf:Num011Blk>0</MNDTImf:Num011Blk>
+	<MNDTImf:Pain009SAP xmlns="urn:iso:std:iso:20022:tech:xsd:pain.009.001.05">
+		<GrpHdr>
+			<MsgId>DIMFBPDTAOL0XXX20261110104001001</MsgId>
+			<CreDtTm>2026-11-10T10:40:01Z</CreDtTm>
+			<InstgAgt>
+				<FinInstnId>
+					<BICFI>BPDTAOL0</BICFI>
+				</FinInstnId>
+			</InstgAgt>
+			<InstdAgt>
+				<FinInstnId>
+					<BICFI>CCAAAOL0</BICFI>
+				</FinInstnId>
+			</InstdAgt>
+		</GrpHdr>
+		<Mndt>
+			<!-- 
+				(MndtId) Reference ID para o cliente activar o Debito directo por canal digital (e.g. MExpress) 
+				Sera gerada usando o algoritmo Mod9710
+			-->
+			<!--
+				Id da entidade   Mod9710 generated
+						|              |
+						V			   V
+			-->
+			<MndtId>AO9610918344 0000000048695</MndtId>
+			<MndtReqId>DioTeste7Out30</MndtReqId>
+			<Tp>
+				<SvcLvl>
+					<Cd>ADC</Cd>
+				</SvcLvl>
+				<LclInstrm>
+					<Cd>DDT</Cd>
+				</LclInstrm>
+				<CtgyPurp>
+					<Cd>TRAD</Cd>
+				</CtgyPurp>
+				<Clssfctn>
+					<Prtry>SAP</Prtry>
+				</Clssfctn>
+			</Tp>
+			<Ocrncs>
+				<SeqTp>RCUR</SeqTp>
+				<Frqcy>
+					<PtInTm>
+						<Tp>ADHO</Tp>
+						<PtInTm>00</PtInTm>
+					</PtInTm>
+				</Frqcy>
+			</Ocrncs>
+			<TrckgInd>false</TrckgInd>
+			<Cdtr>
+				<Nm>SDD TEST EMIS Nome</Nm>
+				<Id>
+					<OrgId>
+						<Othr>
+							<Id>AO9610918344</Id>
+						</Othr>
+					</OrgId>
+				</Id>
+			</Cdtr>
+			<CdtrAcct>
+				<Id>
+					<IBAN>AO06888800000020964610108</IBAN>
+				</Id>
+			</CdtrAcct>
+			<CdtrAgt>
+				<FinInstnId>
+					<BICFI>BPDTAOL0</BICFI>
+				</FinInstnId>
+			</CdtrAgt>
+			<Dbtr>
+				<Nm>DioleneSampaioa</Nm>
+				<Id>
+					<OrgId>
+						<Othr>
+							<Id>000213612LA024</Id>
+						</Othr>
+					</OrgId>
+				</Id>
+			</Dbtr>
+			<DbtrAgt>
+				<FinInstnId>
+					<BICFI>CCAAAOL0</BICFI>
+				</FinInstnId>
+			</DbtrAgt>
+		</Mndt>
+	</MNDTImf:Pain009SAP>
+</MNDTImf:InputMandateFile>
