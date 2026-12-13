@@ -416,7 +416,7 @@ export class CatalogForm extends ViewComponent {
 	testConnection = async () => testConnection(this, this.secretType, this.isDbConnEditing);	
 
 	async createSecret(){
-		let validate = await this.formRef.validate(), dbConfig = null, apiSettings = null, updatingSecret;
+		let validate = await this.formRef.validate(), secConfig = null, apiSettings = null, updatingSecret;
 
 		if(this.secretType != 2 && this.dataBaseSettingType == null) 
 			return AppTemplate.toast.error('Please select the secret type');
@@ -430,7 +430,7 @@ export class CatalogForm extends ViewComponent {
 					const isKvSecret = this.kvSecretType.value != 'regular', secretType = this.kvSecretType.value, connectionName = this.connectionName.value;
 					const secretLbl = (isKvSecret ? 'firstKey' : this.firstKey.value), bucketUrl = this.bucketUrl.value;
 
-					dbConfig = {
+					secConfig = {
 						secretsOnly: true,
 						connectionName: this.connectionName.value,
 						secrets: [ 
@@ -439,7 +439,7 @@ export class CatalogForm extends ViewComponent {
 						]
 					};
 				}else{
-					dbConfig = this.getSecConfig();
+					secConfig = this.getSecConfig();
 				}
 				updatingSecret = this.getUpdatingSecret();
 				if(updatingSecret.updatingId && this.isNewSecret)
@@ -454,12 +454,13 @@ export class CatalogForm extends ViewComponent {
 				};
 			}
 			const connectionName = this.dataBaseSettingType != null ? this.connectionName.value : this.apiConnName.value;
-			const result = await WorkspaceService.createSecret({ 
-				env: this.getDynamicFields(), dbConfig, apiSettings, connectionName
-			});
+			const env = this.getDynamicFields();
+			const result = await WorkspaceService.createSecret({ env, secConfig, apiSettings, connectionName });
 
-			if(result === true && this.dataBaseSettingType != null)
-				this.updateLeftMenuSecretList({...updatingSecret, showTestConnection: true, db: true });
+			if(result === true && this.dataBaseSettingType != null){
+				this.updateLeftMenuSecretList({...updatingSecret, showTestConnection: true, db: true }, this.dbEngine.value === 'remote-access');
+				this.remoteAddr = '', this.remotePassword = '', this.remoteUser = '', this.connectionName = '';
+			}
 			else if (apiSettings !== null)
 				this.updateLeftMenuSecretList({...apiSettings, name: this.apiConnName.value, api: true });
 		}else
@@ -500,13 +501,13 @@ export class CatalogForm extends ViewComponent {
 		return { updatingId, updatedSecrets };
 	}
 
-	updateLeftMenuSecretList(data){
+	updateLeftMenuSecretList(data, isRemotCon){
 		const { showTestConnection, db, api } = data;
 		if(db){
 			const { updatingId, updatedSecrets } = data;
 			const host = this.dataBaseSettingType == 2 ? 'None' : this.dbHost.value;
 			if(updatingId !== null) updatedSecrets[updatingId].host = host;
-			if(updatingId === null) updatedSecrets.push({ name: this.connectionName.value, host });
+			if(updatingId === null) updatedSecrets.push({ name: `${isRemotCon ? '_RMOT - ' : ''}`+this.connectionName.value, host });
 			this.$parent.controller.leftTab.dbSecretsList = updatedSecrets;
 		}else if(api){
 			const { apiBaseUrl, name } = data;
@@ -514,7 +515,7 @@ export class CatalogForm extends ViewComponent {
 			listOfAPiSecrets.push({ name, host: apiBaseUrl });
 			this.$parent.controller.leftTab.apiSecretsList = listOfAPiSecrets;
 		}
-		this.resetForm(showTestConnection);
+		if(!isRemotCon) this.resetForm(showTestConnection);
 	}
 
 	onAPIAuthChange = (type = null) =>  this.apiAuthType = onAPIAuthChange(type);

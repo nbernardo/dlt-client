@@ -19,10 +19,11 @@ export class FileOutput extends AbstractNode {
 	/** @Prop */ inConnectors = 1;
 	/** @Prop */ outConnectors = 1;
 
-	outputList = [{ name: 'MFT' }, { name: 'S3' }, { name: 'Local FS'}];
+	outputList = [{ name: 'MFT' }, { name: 'S3' }, { name: 'Remote Copy'}, { name: 'Local FS'}];
 	selectedOutputType = '';
 	secretsList;
 	selectedSecret;
+	folderPath;
 	nodeCount = '';
 
 	/** @Prop */ aiGenerated;
@@ -30,6 +31,7 @@ export class FileOutput extends AbstractNode {
 	/** @Prop */ importData = null;
 	/** @Prop */ showSecretsList = false;
 	/** @Prop @type { SourceMapper } */ inputInstance;
+	/** @Prop */ loadeSecrects = {};
 
 	async stOnRender(data){
 		const { nodeId, aiGenerated } = data;
@@ -38,12 +40,16 @@ export class FileOutput extends AbstractNode {
 
 	async reloadMe(){
 		this.showLoading = true, this.selectedTemplate = '';
-		this.secretsList = await WorkspaceService.listSecrets(2);
+		this.loadeSecrects['db'] = await WorkspaceService.listSecrets(1);
+		this.loadeSecrects['api'] = await WorkspaceService.listSecrets(2);
+		this.secretsList = this.loadeSecrects['api'];
 		this.showLoading = false;
 	}
 
 	async stAfterInit(){
-		this.secretsList = await WorkspaceService.listSecrets(2);
+		this.loadeSecrects['db'] = await WorkspaceService.listSecrets(1);
+		this.loadeSecrects['api'] = await WorkspaceService.listSecrets(2);
+		this.secretsList = this.loadeSecrects['api'];
 		this.showLoading = false;
 
 		this.selectedSecret.onChange(val => {
@@ -51,9 +57,14 @@ export class FileOutput extends AbstractNode {
 			this.updateDestination('secret', val);
 		})
 
-		this.selectedOutputType.onChange(value => {
+		this.selectedOutputType.onChange(async value => {
 			if(value.trim() === '') return;
-			if(['MFT','S3'].includes(value)){
+			if(['MFT','S3','Remote Copy'].includes(value)){
+
+				if(value === 'Remote Copy') this.secretsList = this.loadeSecrects['db'];
+				else this.secretsList = this.loadeSecrects['api'];
+				
+				this.showLoading = false;
 				this.showSecretsList = true;
 				document.querySelector('.selected-secret-input').setAttribute('required', true);
 			}else{
@@ -77,7 +88,6 @@ export class FileOutput extends AbstractNode {
 				document.querySelector(`.${this.cmpInternalId}-selected-secret`).value = this.importData.selectedSecret;
 			},100)
 		}
-
 		WorkSpaceController.getNode(this.nodeId).data['namespace'] = await UserService.getNamespace();
 	}
 
@@ -100,9 +110,11 @@ export class FileOutput extends AbstractNode {
 		}
 	}
 
-	async getDBSecrets(){
-		const dbSecretType = 1;	
+	getSecrets = async () =>
 		this.secretList = (await WorkspaceService.listSecrets(dbSecretType)).filter(itm => itm.host != 'None' && itm.bucket == 'no');
+
+	onSubmitPreRun(){
+		WorkSpaceController.getNode(this.nodeId).data['folderPath'] = this.folderPath.value
 	}
 
 }

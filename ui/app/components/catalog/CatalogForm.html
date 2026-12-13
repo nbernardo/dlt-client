@@ -25,7 +25,7 @@
             <div class="form-group database-settings-type">
               <label>Type:</label>
               <div>
-                <input type="radio" name="dbSettingType" value="1" onclick="component.changeType(this.value)"> Database/Remote access
+                <input type="radio" name="dbSettingType" value="1" onclick="component.changeType(this.value)"> Database / Remote access
                 <input type="radio" name="dbSettingType" value="2" onclick="component.changeType(this.value)"> Secrets group
               </div>
             </div>
@@ -118,8 +118,8 @@
                 </div>
                 <div class="form-group required-db-field" style="display: none;"></div>
                 <div class="form-group remote-config" style="display: none;">
-                  <label>Remote server</label>
-                  <input (value)="remoteAddr" style="height: 33px; padding: 4px;">
+                  <label>Remote URL (format: server/folder_name)</label>
+                  <input (value)="remoteAddr" placeholder="e.g. 5.10.323.589/archive" style="height: 33px; padding: 4px;">
                 </div>
                 <div class="form-group remote-config" style="display: none;"></div>
 
@@ -128,7 +128,7 @@
                   <input (value)="remoteUser" style="height: 33px; padding: 4px;">
                 </div>
                 <div class="form-group remote-config" style="display: none;">
-                  <label>Server Password</label>
+                  <label>Server user Password</label>
                   <div style="display: flex;" class="remove-server-user-pwd">
                     <input (value)="remotePassword" type="password" class="remove-server-user-pwd" style="flex: 1;">
                     <img src="app/assets/imgs/view-svgrepo-com.svg" style="width: 20px;" onclick="component.viewSecretValue('remove-server-user-pwd')">

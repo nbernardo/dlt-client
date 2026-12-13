@@ -559,8 +559,9 @@ export function changeType(obj, connectionType = null, groupType = 'regular'){
 	obj.showAddSecrete = true;
 	if(connectionType == 1){
 		if(!obj.isDbFirstCall) {
-			obj.addSecreteGroup(true);
-			obj.isDbFirstCall = true;
+			obj.addSecreteGroup(true); 
+            obj.isDbFirstCall = true;
+            document.querySelector('.db-connection-name').setAttribute('required', true);
 		}
 		document.querySelectorAll('.catalog-form-db-fields input:not(.no-required), .catalog-form-db-fields select').forEach(inpt => inpt.setAttribute('required', true));
 		document.querySelectorAll('.catalog-form-secret-group input').forEach(inpt => {
@@ -569,9 +570,9 @@ export function changeType(obj, connectionType = null, groupType = 'regular'){
 		});
 		obj.showTestConnection = true;
 	}else{
+        document.querySelector('.db-connection-name').removeAttribute('required');
 		document.querySelectorAll('.catalog-form-db-fields input, .catalog-form-db-fields select').forEach(inpt => {
-			inpt.removeAttribute('required');
-			inpt.removeAttribute('(required)');
+			inpt.removeAttribute('required'); inpt.removeAttribute('(required)');
 		});
 
         // Make all inputs no required to assign accordingly right after
