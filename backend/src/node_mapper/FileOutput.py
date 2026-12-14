@@ -24,7 +24,7 @@ class FileOutput(TemplateNodeType):
         if context.operational_metadata.transaction == 'STOP':
             return
         
-        rerun_id = None
+        rerun_id, file_handle_err = None, None
         try:
             
             self.context = context
@@ -58,16 +58,26 @@ class FileOutput(TemplateNodeType):
                 source_file = context.operational_metadata.output_file.replace('%%','')
                 file_name, file_handled = source_file.split('/')[-1], False
 
-                if data['selectedOutputType'] == 'S3':
+                if (secrets or {}).get('type') == 'Remote':
+                    from services.remote_access.RemoteAccessService import RemoteAccessService
+                    s = secrets
+                    srv_details = { 'host': s.get('url'),  'usr': s.get('usr'), 'pwd': s.get('pdw') }
+                    result = RemoteAccessService().scp_process({ 'secret': srv_details, 'file_name': source_file })
+                    file_handled = not(result.get('error') == True)
+                    file_handle_err = result.get('result')
+
+                elif data['selectedOutputType'] == 'S3':
                     file_handled, _ = self.s3_upload(secrets, context.transaction_namespace, source_file, file_name)
                     if(file_handled != False): handle_pipeline_log(f'S3 file uploaded succesfully', logger, False)
-                if data['selectedOutputType'] == 'MFT':
+                
+                elif data['selectedOutputType'] == 'MFT':
                     file_handled = self.mft_sftpgo(secrets, source_file, f'/{context.transaction_namespace}/')
                     if(file_handled != False): handle_pipeline_log(f'MFT file uploaded succesfully', logger, False)
                 
                 if file_handled == False:
                     self.notify_failure_to_ui('FileOutput',self.context.operational_metadata.step_error['FileOutput'])
-                    OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(error))
+                    context.handle_operational_fail_checkpoint()
+                    OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(file_handle_err))
                     return
                 
                 context.handle_operational_completion_checkpoint()
@@ -89,7 +99,10 @@ class FileOutput(TemplateNodeType):
             handle_pipeline_log(f'Error while rerunning the pipeline: {str(error)}', logger, True)
             context.handle_operational_fail_checkpoint()
             if context.operational_metadata.is_rerun():
+                handle_pipeline_log(f'RerunRef({rerun_id}) - File handling error: {str(file_handle_err)}', logger, True)
                 handle_pipeline_log(f'RerunRef({rerun_id}) - Error while rerunning the pipeline: {str(error)}', logger, True)
+            else:
+                handle_pipeline_log(f'File handling error: {str(file_handle_err)}', logger, True)
             self.context.operational_metadata.step_error['FileOutput'] = str(error)
             self.notify_failure_to_ui('FileOutput',error)
             OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(error))

@@ -58,6 +58,7 @@ class FormatConvertion(TemplateNodeType):
                 return
                 
         except Exception as err:
+            handle_pipeline_log(f"Error while performing {source_type} to {target_type} convertion for file {source_file}", logger, True)
             OperationPipeline.send_operation_fail_email(context.start_time, context.pipeline_name, str(err))
 
 

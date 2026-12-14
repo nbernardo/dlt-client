@@ -179,9 +179,11 @@ class SecretManager(SecretManagerType):
     def get_secret(namespace, path, edit=False, secret_group=False, from_pipeline = False, permissions: list = []):
         data = {}
         remove_password = not('global_admin' in permissions) if len(permissions) > 0 else False
+        is_remote_con_secret = (path or '').startswith('_RMOT')
         if from_pipeline:
             SecretManager.ppline_connect_to_vault()
-        if secret_group: path = f'main/db/{path}'
+        if secret_group or is_remote_con_secret: 
+            path = f'main/db/{path}'
         elif not edit and not str(path).startswith('main/db/'):
             path = 'metadata' if path == 'metadata' else 'main/api/'+path
         try:

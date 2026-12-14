@@ -36,7 +36,8 @@ class RemoteAccessService:
                     Path(test_file).unlink(missing_ok=True)
                 else:
                     if(len(url) > 1):
-                        scp.put(file_name, f'/{folder_path}/{test_file}')
+                        dest_file_name = str(file_name).rsplit('/',1)[-1]
+                        scp.put(file_name, f'/{folder_path}/{dest_file_name}')
                     ...
 
                 return { 'result': f'Remote connection worked successfully', 'error': False }
