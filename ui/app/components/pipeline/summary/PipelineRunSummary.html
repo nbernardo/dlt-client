@@ -54,7 +54,7 @@
 											<td>{item.update_time}</td>
 											<td class="re-run-cell">
 												<span id="rerun-icon-{item.id}">
-													<i onclick="component.immediateRun('{item.pipelineUniqueName}','{item.id}')" title="Rerun failed pipeline"
+													<i onclick="component.immediateRun('{item.pipelineUniqueName}','{item.id}', '{item.sourceStorage}')" title="Rerun failed pipeline"
 														class="fas fa-play" style="color: green; cursor: pointer;" title="Replay"></i>
 													<span id="archive-failed-{item.id}" style="margin-left: 7px;" onclick="component.archiveFailedRun('{item.pipelineUniqueName}','{item.id}')">
 														<img src="/app/assets/imgs/archive-failed-ppline.png" title="Archive failed log" width="20">
