@@ -42,6 +42,8 @@ export class LeftTabs extends ViewComponent {
 
 	objectTypes;
 
+	dataMappersList = [];
+
 	selectedTab = null;
 
 	/** @type { Workspace } */ $parent;
@@ -69,6 +71,8 @@ export class LeftTabs extends ViewComponent {
 	/** @Prop */ onlyScheduledPplineFilter = false;
 
 	/** @Prop */ _3ViewProxy = null;
+
+	/** @Prop */ showSourceMaps = false;
 
 	dataFetchilgLabel = 'Fetching Data';
 	dbSecretsList = [];
