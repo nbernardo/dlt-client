@@ -43,7 +43,8 @@ def create_template(namespace):
     record = [{ 
         'template_type': payload.get('type'), 'template_content': payload.get('xmlConfig'), 
         'connection': payload.get('connectionName'),'name': payload.get('templateName'),
-        'query': payload.get('dataQuery'), 'yml_content': payload.get('yamlConfig')
+        'query': payload.get('dataQuery'), 'yml_content': payload.get('yamlConfig'),
+        'json_settings': json.dumps({ 'filters': payload.get('filters'), 'incremental': payload.get('incremental'), 'relationships': payload.get('relationships') })
     }]
     result = MappingTemplateService.create_template_records(record, namespace)
 
@@ -51,9 +52,10 @@ def create_template(namespace):
 
 
 @template.route('/template/<namespace>', methods=['GET'])
-def get_template(namespace):
+@template.route('/template/<namespace>/<template_name>', methods=['GET'])
+def get_template(namespace, template_name = None):
     
-    result = MappingTemplateService.get_template_records(namespace)
+    result = MappingTemplateService.get_template_records(namespace, template_name)
     return { 'success': True if result.get('error') == None else False, 'result': result }
 
 

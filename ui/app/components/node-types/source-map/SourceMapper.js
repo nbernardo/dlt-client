@@ -36,9 +36,10 @@ export class SourceMapper extends AbstractNode {
 		this.importData = data;
 	}
 
-	async getTemplates(){
-		let response = await DGServiceController.getTemplates();
+	async getTemplates(templateName = null){
+		let response = await DGServiceController.getTemplates(templateName);
 		const { result = {} } = await response.json() || {};
+		if(templateName) return result?.result;
 		return result?.result.map(r => ({ name: r[0], type: r[1] })) || [];
 	}
 

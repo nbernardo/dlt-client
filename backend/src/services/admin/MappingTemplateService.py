@@ -24,6 +24,7 @@ class MappingTemplateService:
             version VARCHAR(50) NOT NULL,
             creation_date DATETIME,
             created_by VARCHAR(150),
+            template_json_settings LONGTEXT,
             INDEX idx_template_type (template_type),
             INDEX idx_version (version)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -46,8 +47,8 @@ class MappingTemplateService:
 
         insert_query = """
         INSERT INTO template_mapping 
-            (template_name, template_content, template_type, connection_name, version, namespace, query, yml_content)
-        VALUES  (%s, %s, %s, %s, %s, %s, %s, %s) """
+            (template_name, template_content, template_type, connection_name, version, namespace, query, yml_content, template_json_settings)
+        VALUES  (%s, %s, %s, %s, %s, %s, %s, %s, %s) """
         
         data_to_insert = [
             (
@@ -58,6 +59,7 @@ class MappingTemplateService:
                 1, namespace,
                 t.get("query"),
                 t.get("yml_content"),
+                t.get("json_settings"),
             )
             for t in templates
         ]

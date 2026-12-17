@@ -13,6 +13,8 @@ import { PipelinePlanService } from "../../dataviz/services/PipelinePlanService.
 import { WorkSpaceController } from "../../../controller/WorkSpaceController.js";
 import { PipelineService } from "../../../services/PipelineService.js";
 import { StillAppSetup } from "../../../../config/app-setup.js";
+import { SourceMapper } from "../../node-types/source-map/SourceMapper.js";
+import { CustomMappingController } from "../../governance/controller/CustomMappingController.js";
 
 const tabToId = { 'content-data-source': 1, 'content-api-catalog': 2, 'content-pipeline-plan': 3, 'content-outputs': 4 };
 
@@ -250,6 +252,16 @@ export class LeftTabs extends ViewComponent {
 			this.$parent.controller.catalogForm.editSecret(secretType, {...data, secretName, isBucket: isBucket == 'yes', host});
 		}
 		if(secretType === 'api') this.$parent.controller.catalogForm.showTestConnection = true;
+	}
+
+	getDataMapper = async (mapperName) => {
+		const govView = WorkSpaceController.instance().governanceView;
+		let template = await new SourceMapper().getTemplates(mapperName);
+		template = template[0];
+		govView.templateMappingName = template[0];
+		govView.controller.customMappingController.loadXml(template[5])
+		govView.templateConnectionName = template[2];
+		CustomMappingController.get().loadXml(template[5]);
 	}
 
 	loadGovTablesByPipeline = async (pipelineName) => await this.$parent.controller.governanceView.loadTablesByPipeline(pipelineName);
