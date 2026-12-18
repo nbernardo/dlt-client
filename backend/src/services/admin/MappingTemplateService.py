@@ -83,7 +83,7 @@ class MappingTemplateService:
     @staticmethod
     def get_template_records(namespace, template_name = None) -> dict:
 
-        query = "SELECT template_name, template_type, connection_name, query, id, template_content FROM template_mapping WHERE namespace = %s"
+        query = "SELECT template_name, template_type, connection_name, query, id, template_content, template_json_settings FROM template_mapping WHERE namespace = %s"
         params = [namespace]
 
         if(template_name):

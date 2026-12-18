@@ -256,12 +256,16 @@ export class LeftTabs extends ViewComponent {
 
 	getDataMapper = async (mapperName) => {
 		const govView = WorkSpaceController.instance().governanceView;
+		govView.loadingMappingView = true;
 		let template = await new SourceMapper().getTemplates(mapperName);
 		template = template[0];
 		govView.templateMappingName = template[0];
-		govView.controller.customMappingController.loadXml(template[5])
-		govView.templateConnectionName = template[2];
-		CustomMappingController.get().loadXml(template[5]);
+		govView.controller.customMappingController.loadXml(template[5]);
+		
+		await govView.mappingController.onConnectionChange(template[2]);
+		await sleepForSec(500);
+		govView.controller.customMappingController.loadConfig({ ...(JSON.parse(template[6]) || []) });
+		govView.loadingMappingView = false;
 	}
 
 	loadGovTablesByPipeline = async (pipelineName) => await this.$parent.controller.governanceView.loadTablesByPipeline(pipelineName);
