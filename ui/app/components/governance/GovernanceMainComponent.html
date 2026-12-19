@@ -146,7 +146,10 @@
 								<!-- AVAILABLE TABLES (only these show up in the intellisense) -->
 								<div style="border-top: 1px dashed #ddd; padding-top: 12px; display: flex; flex-direction: column; gap: 6px;">
 									<label style="font-size:11px; font-weight:bold; color:#444;">Available tables (intellisense)</label>
-									<div id="custom-tables-picker"></div>
+									<st-loader (label)="Fetching/Loading the tables..." (showIf)="self.loadingTables"/>
+									<span (showIf)="!self.loadingTables">
+										<div id="custom-tables-picker"></div>
+									</span>
 								</div>
 	
 								<!-- ONE-TO-MANY RELATIONSHIPS (drive the joins / hierarchy of the generated query) -->

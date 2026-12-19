@@ -44,6 +44,8 @@ export class GovernanceMainComponent extends ViewComponent {
 
 	/** @Prop */ loadingMappingView = false;
 
+	/** @Prop */ loadingTables = false;
+
 	/** @Prop @type { STForm } */ formRef;
 
 	// Bellow controller is set by the DataGovernanceController
