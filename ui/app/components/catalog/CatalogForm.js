@@ -181,6 +181,15 @@ export class CatalogForm extends ViewComponent {
 			this.showTestConnection = true;
 			this.showDialog();
 
+			if(secretData?.type === 'Remote'){
+				this.dbEngine = 'remote-access', this.handleApiSaveButtons(false);
+				document.querySelector('input[name="dbSettingType"]').click();
+				return setTimeout(() => {
+					this.dbSettingType = 1, this.dataBaseSettingType = 1, this.remoteAddr = secretData.url;
+					this.remoteUser = secretData?.usr?.replace('_RMOT - ',''), this.remotePassword = secretData.pdw;
+				},100);
+			}
+
 			if(secretData.isBucket){				
 				this.kvSecretType = 's3-access-and-secret-keys';
 				this.bucketUrl = secretData.host;

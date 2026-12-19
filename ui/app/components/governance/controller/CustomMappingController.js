@@ -277,6 +277,7 @@ export class CustomMappingController extends BaseController {
       filters: this.filters, // [{ table, column, operator, value, connector }]
       // the pipeline passes the date/time of its last run as this query parameter (null/empty = no filter)
       incremental: this.getActiveIncremental() ? { ...this.getActiveIncremental(), param: this.incrementalParam } : null,
+      relationships: this.relationships
     };
     
     let result = await this.obj.serviceController.saveMappedTemplate(payload);
@@ -950,6 +951,8 @@ export class CustomMappingController extends BaseController {
     const status = this.$('#custom-xml-status');
     if (status) { status.textContent = 'Showing the source XML'; status.style.color = '#555'; }
   }
+
+  /** @returns { CustomMappingController } */ static instance(){ return this; }
 
   /** Public: load an XML (e.g. a saved template). Fills the YAML editor and shows the XML as-is. */
   loadXml(xml) {

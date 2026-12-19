@@ -54,7 +54,7 @@ export class PipelineRunSummary extends ViewComponent {
 		const showPlayIcon = false;
 		// sourceStorage is specific for operational pipeline rerun
 		// so to pick/pass the datafile for which the pipeline needs to rerun again
-		sourceStorage = sourceStorage.startsWith('%%') ? sourceStorage : null;
+		sourceStorage = (sourceStorage || '').startsWith('%%') ? sourceStorage : null;
 		this.handleUIElements(execId, runStatus.PROGRESS, showPlayIcon, !showPlayIcon);
 		const result = await PipelineService.immediatePipelineRun(pipelineName, execId, sourceStorage);
 		if(result === 'operation_sent')

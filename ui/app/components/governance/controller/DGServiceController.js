@@ -33,10 +33,10 @@ export class DGServiceController extends BaseController {
         
     }
 
-    static async getTemplates(){
+    static async getTemplates(templateName = null){
         
         const namespace = await BIService.getNamespace();
-        const url = `/template/${namespace}`
+        const url = `/template/${namespace}${templateName ? '/'+templateName : ''}`
         return await $still.HTTPClient.get(url);
         
     }
