@@ -68,7 +68,11 @@ export class GovernanceMainComponent extends ViewComponent {
 			await sleepForSec(100);
 			this.controller.renderAll()
 		});
-		this.templateConnectionName.onChange(async secretName => await this.mappingController.onConnectionChange(secretName));
+		this.templateConnectionName.onChange(async secretName => {
+			this.loadingTables = true;
+			await this.mappingController.onConnectionChange(secretName);
+			this.loadingTables = false;
+		});
 	}
 
 	async loadTablesByPipeline(ppline){
