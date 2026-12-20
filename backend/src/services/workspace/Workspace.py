@@ -302,7 +302,7 @@ class Workspace:
         for oper_row in operation_ppline['result']:
             ppline_name = oper_row[0]
             result[f'{ppline_name}'] = { '%operation%': '' }
-            sched_settings = pipeline_schedules['data'].get(ppline_name)
+            sched_settings = pipeline_schedules.get('data', {}).get(ppline_name)
             if(sched_settings):
                 result[f'{ppline_name}']['_e2e_schedule'] = {
                     'is_scheduled_paused': sched_settings.get('is_paused'),
