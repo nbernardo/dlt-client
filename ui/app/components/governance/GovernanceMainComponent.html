@@ -144,13 +144,15 @@
 								</div>
 	
 								<!-- AVAILABLE TABLES (only these show up in the intellisense) -->
-								<div style="border-top: 1px dashed #ddd; padding-top: 12px; display: flex; flex-direction: column; gap: 6px;">
-									<label style="font-size:11px; font-weight:bold; color:#444;">Available tables (intellisense)</label>
-									<st-loader (label)="Fetching/Loading the tables..." (showIf)="self.loadingTables"/>
-									<span (showIf)="!self.loadingTables">
-										<div id="custom-tables-picker"></div>
-									</span>
-								</div>
+                                <div class="data-mapper-db-table" style="border-top: 1px dashed #ddd; padding-top: 12px; display: flex; flex-direction: column; gap: 6px;">
+                                    <label style="font-size:11px; font-weight:bold; color:#444;">Available tables (intellisense)</label>
+                                    <span (showIf)="self.loadingTables">
+                                        <st-element component="ElipsisLoader" label="Fetching data mapper list..."></st-element>
+                                    </span>
+                                    <span (showIf)="!self.loadingTables">
+                                        <div id="custom-tables-picker"></div>
+                                    </span>
+                                </div>
 	
 								<!-- ONE-TO-MANY RELATIONSHIPS (drive the joins / hierarchy of the generated query) -->
 								<div style="border-top: 1px dashed #ddd; padding-top: 12px; display: flex; flex-direction: column; gap: 6px;">
@@ -381,4 +383,5 @@
 	.cmv-looped > .cmv-head .cmv-tag, .cmv-row.cmv-looped .cmv-label { color:#0f766e; }
 	.cmv-group.cmv-looped { border-left:3px solid #0f9d8a; padding-left:6px; }
 	.cmv-row.cmv-looped { border-left:3px solid #0f9d8a; padding-left:6px; }
+	.data-mapper-db-table {.elipses-counteiner-loader { margin-top: 15px; }; .fetching-db-loader { padding-bottom: 6px; }}
 </style>
