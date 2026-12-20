@@ -18,7 +18,7 @@
 		small center
 		(showIf)="self.showLoading" 
 		topPadding="50"
-		(label)="Fetching API catalog..."/>
+		(label)="Fetching Secrets catalog..."/>
 	
 	<div class="box @formWrapClass">
 		<span (showIf)="!self.showLoading">
@@ -45,7 +45,7 @@
 					</select>
 				</span>
 				<div class="input-endpoint-data">
-					<p><b>Folder Path:</b> <input type="text" onclick="component.onShowEndpoint()" placeholder="e.g. /my-folder-or-bucket" style="height: fit-content; width: auto;"></p>
+					<p><b>Folder Path:</b> <input type="text" (value)="folderPath" onclick="component.onShowEndpoint()" placeholder="e.g. /my-folder-or-bucket" style="height: fit-content; width: auto;"></p>
 				</div>
 			</form>
 		</span>

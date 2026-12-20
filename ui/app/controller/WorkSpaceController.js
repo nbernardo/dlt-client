@@ -72,6 +72,7 @@ export class WorkSpaceController extends BaseController {
     wSpaceComponent;
     isImportProgress = false;
     isSubmittingPipeline = false;
+    importingPipelineSourceDetails = null;
     static isS3AuthTemplate = false;
     static importMetadataCatalog = null;
     static importCloudSecretName = null;
@@ -82,8 +83,6 @@ export class WorkSpaceController extends BaseController {
     static isCurrentPipelineOptimized = 0;
     static usedExistingDW = null;
     static pipelinePlanId = null;
-
-    importingPipelineSourceDetails = null;
 
     /** @type { Header } */ activeHeader = null;
     /** @type { Header } */ isDuckDBDest = false;
@@ -96,11 +95,22 @@ export class WorkSpaceController extends BaseController {
 
     pipelineDestinationTrace = { sql: {}, duckdb: {} };
 
+    showLeftMenuDtMapping = (flag = true) => {
+        if(flag) this.wSpaceComponent.leftMenuProxy.dataMappersList = [];
+        this.wSpaceComponent.leftMenuProxy.showSourceMaps = flag;
+    }
+    
+    setLeftMenuDtMappings = (items) => {
+        this.wSpaceComponent.leftMenuProxy.showLoading = 5;
+        setTimeout(() => {
+            this.wSpaceComponent.leftMenuProxy.dataMappersList = items;
+            this.wSpaceComponent.leftMenuProxy.showLoading = false;
+        }, 500);
+    }
+
     /** 
-     * When loading/importing an existing diagram 
-     * the nodes are re-created in the diagram as 
-     * needed due to that the nodeId can be different,
-     * hence we have the bellow map  
+     * When loading/importing an existing diagram the nodes are re-created in the diagram as 
+     * needed due to that the nodeId can be different, hence we have the bellow map  
      * */
     static importNodeIdMapping;
 

@@ -73,15 +73,15 @@ export class PipelineService extends BaseService {
         return result.result;
     }
 
-    static immediatePipelineRun = async(pipeline, execId) => await PipelineService.handlePipelineCheckpoint(pipeline, execId)
+    static immediatePipelineRun = async(pipeline, execId, sourceStorage) => await PipelineService.handlePipelineCheckpoint(pipeline, execId, null, sourceStorage)
         
-    static async handlePipelineCheckpoint(pipeline, execId, archive, user){
+    static async handlePipelineCheckpoint(pipeline, execId, archive, sourceStorage){
         let namespace = await UserService.getNamespace(), url, payload = {};
         if(archive)
             url = `/ppline/archive/${namespace}/${pipeline}${execId ? `/${execId}` : ''}`;
         else{
             url = `/ppline/run/${namespace}/${pipeline}${execId ? `/${execId}` : ''}`;
-            payload = { user: UserService.getUserName() };
+            payload = { user: UserService.getUserName(), sourceStorage };
         }
         const response = await $still.HTTPClient.post(url, JSON.stringify(payload), HTTPHeaders.JSON);
         

@@ -47,6 +47,9 @@ export class CatalogForm extends ViewComponent {
 	dbConnectionParams = '';
 	checkConnection = '';
 	walletPassword;
+	remoteUser;
+	remoteAddr;
+	remotePassword;
 	walletFile;
 	connectionName;
 	
@@ -177,6 +180,15 @@ export class CatalogForm extends ViewComponent {
 			let selectedOption = 0;
 			this.showTestConnection = true;
 			this.showDialog();
+
+			if(secretData?.type === 'Remote'){
+				this.dbEngine = 'remote-access', this.handleApiSaveButtons(false);
+				document.querySelector('input[name="dbSettingType"]').click();
+				return setTimeout(() => {
+					this.dbSettingType = 1, this.dataBaseSettingType = 1, this.remoteAddr = secretData.url;
+					this.remoteUser = secretData?.usr?.replace('_RMOT - ',''), this.remotePassword = secretData.pdw;
+				},100);
+			}
 
 			if(secretData.isBucket){				
 				this.kvSecretType = 's3-access-and-secret-keys';
@@ -413,7 +425,7 @@ export class CatalogForm extends ViewComponent {
 	testConnection = async () => testConnection(this, this.secretType, this.isDbConnEditing);	
 
 	async createSecret(){
-		let validate = await this.formRef.validate(), dbConfig = null, apiSettings = null, updatingSecret;
+		let validate = await this.formRef.validate(), secConfig = null, apiSettings = null, updatingSecret;
 
 		if(this.secretType != 2 && this.dataBaseSettingType == null) 
 			return AppTemplate.toast.error('Please select the secret type');
@@ -427,7 +439,7 @@ export class CatalogForm extends ViewComponent {
 					const isKvSecret = this.kvSecretType.value != 'regular', secretType = this.kvSecretType.value, connectionName = this.connectionName.value;
 					const secretLbl = (isKvSecret ? 'firstKey' : this.firstKey.value), bucketUrl = this.bucketUrl.value;
 
-					dbConfig = {
+					secConfig = {
 						secretsOnly: true,
 						connectionName: this.connectionName.value,
 						secrets: [ 
@@ -436,7 +448,7 @@ export class CatalogForm extends ViewComponent {
 						]
 					};
 				}else{
-					dbConfig = this.getDBConfig();
+					secConfig = this.getSecConfig();
 				}
 				updatingSecret = this.getUpdatingSecret();
 				if(updatingSecret.updatingId && this.isNewSecret)
@@ -451,31 +463,35 @@ export class CatalogForm extends ViewComponent {
 				};
 			}
 			const connectionName = this.dataBaseSettingType != null ? this.connectionName.value : this.apiConnName.value;
-			const result = await WorkspaceService.createSecret({ 
-				env: this.getDynamicFields(), dbConfig, apiSettings, connectionName
-			});
+			const env = this.getDynamicFields();
+			const result = await WorkspaceService.createSecret({ env, secConfig, apiSettings, connectionName });
 
-			if(result === true && this.dataBaseSettingType != null)
-				this.updateLeftMenuSecretList({...updatingSecret, showTestConnection: true, db: true });
+			if(result === true && this.dataBaseSettingType != null){
+				this.updateLeftMenuSecretList({...updatingSecret, showTestConnection: true, db: true }, this.dbEngine.value === 'remote-access');
+				this.remoteAddr = '', this.remotePassword = '', this.remoteUser = '', this.connectionName = '';
+			}
 			else if (apiSettings !== null)
 				this.updateLeftMenuSecretList({...apiSettings, name: this.apiConnName.value, api: true });
-		}else{
+		}else
 			AppTemplate.toast.error('Please fill all required field');
-		}
 	}
 
-	getDBConfig = () => ({
-		'plugin_name': this.dbEngine.value,
-		'connection_url': 'postgresql://{{username}}:{{password}}@{{host}}:{{port}}/{{dbname}}',
-		'verify_connection': false,
-		'username': this.dbUser.value,
-		'password': this.firstValue.value,
-		'dbname': this.dbName.value,
-		'host': this.dbHost.value,
-		'port': this.dbPort.value,
-		'connectionName': this.connectionName.value,
-		'dbConnectionParams': this.dbConnectionParams.value,
-	})
+	getSecConfig = () => (
+		this.dbEngine.value === 'remote-access' 
+		? { url: this.remoteAddr.value, usr: this.remoteUser.value, pdw: this.remotePassword.value }
+		: {
+			'plugin_name': this.dbEngine.value,
+			'connection_url': 'postgresql://{{username}}:{{password}}@{{host}}:{{port}}/{{dbname}}',
+			'verify_connection': false,
+			'username': this.dbUser.value,
+			'password': this.firstValue.value,
+			'dbname': this.dbName.value,
+			'host': this.dbHost.value,
+			'port': this.dbPort.value,
+			'connectionName': this.connectionName.value,
+			'dbConnectionParams': this.dbConnectionParams.value,
+		}
+	)
 
 	getOracleDN = async () => {
 		if(this.dbHost.value == '' || this.dbPort.value == '' || this.dbName.value == '')
@@ -494,13 +510,13 @@ export class CatalogForm extends ViewComponent {
 		return { updatingId, updatedSecrets };
 	}
 
-	updateLeftMenuSecretList(data){
+	updateLeftMenuSecretList(data, isRemotCon){
 		const { showTestConnection, db, api } = data;
 		if(db){
 			const { updatingId, updatedSecrets } = data;
 			const host = this.dataBaseSettingType == 2 ? 'None' : this.dbHost.value;
 			if(updatingId !== null) updatedSecrets[updatingId].host = host;
-			if(updatingId === null) updatedSecrets.push({ name: this.connectionName.value, host });
+			if(updatingId === null) updatedSecrets.push({ name: `${isRemotCon ? '_RMOT - ' : ''}`+this.connectionName.value, host });
 			this.$parent.controller.leftTab.dbSecretsList = updatedSecrets;
 		}else if(api){
 			const { apiBaseUrl, name } = data;
@@ -508,7 +524,7 @@ export class CatalogForm extends ViewComponent {
 			listOfAPiSecrets.push({ name, host: apiBaseUrl });
 			this.$parent.controller.leftTab.apiSecretsList = listOfAPiSecrets;
 		}
-		this.resetForm(showTestConnection);
+		if(!isRemotCon) this.resetForm(showTestConnection);
 	}
 
 	onAPIAuthChange = (type = null) =>  this.apiAuthType = onAPIAuthChange(type);

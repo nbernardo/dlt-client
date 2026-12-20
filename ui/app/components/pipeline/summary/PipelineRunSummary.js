@@ -50,10 +50,15 @@ export class PipelineRunSummary extends ViewComponent {
 		this.container = document.querySelector(`.${this.cmpInternalId}`);
 	}
 
-	async immediateRun(pipelineName, execId){
+	async immediateRun(pipelineName, execId, sourceStorage){
 		const showPlayIcon = false;
+		// sourceStorage is specific for operational pipeline rerun
+		// so to pick/pass the datafile for which the pipeline needs to rerun again
+		sourceStorage = (sourceStorage || '').startsWith('%%') ? sourceStorage : null;
 		this.handleUIElements(execId, runStatus.PROGRESS, showPlayIcon, !showPlayIcon);
-		await PipelineService.immediatePipelineRun(pipelineName, execId);
+		const result = await PipelineService.immediatePipelineRun(pipelineName, execId, sourceStorage);
+		if(result === 'operation_sent')
+			this.handleUIElements(execId, runStatus.MANUAL_SUCCESS, showPlayIcon, !showPlayIcon);
 	}
 
 	async archiveFailedRun(pipelineName, execId){
@@ -91,8 +96,9 @@ export class PipelineRunSummary extends ViewComponent {
 			document.querySelector(`#rerun-icon-${execId}`).style.display = 'none';
 		else if(String(statDescription).includes('success') === false)
 			document.querySelector(`#rerun-icon-${execId}`).style.display = showPlayIcon ? '' : 'none';
-
-		document.querySelector(`#rerun-loading-icon-${execId}`).style.display = showRunLoading ? '': 'none';
+		try{
+			document.querySelector(`#rerun-loading-icon-${execId}`).style.display = showRunLoading ? '': 'none';
+		}catch(e){}
 	}
 
 	async getLogs(execId){
@@ -165,13 +171,19 @@ export class PipelineRunSummary extends ViewComponent {
 	
 	static parseRunListResult(row){
 
-		let { start_time: startTime, update_time: upTime } = row;
+		let { start_time: startTime, update_time: upTime, stage_source } = row;
+		const isOperational = startTime.indexOf('-') >= 0;
 		
-		row.start_time = new Date(startTime * 1000).toISOString().split('.')[0].replace('T',' '), 
+		row.start_time = isOperational 
+			? startTime 
+			: new Date(startTime * 1000).toISOString().split('.')[0].replace('T',' ');
+
 		row.update_time = new Date(upTime * 1000).toISOString().split('.')[0].replace('T',' ');
 		row.pipelineUniqueName = row.pipeline;
 		row.pipeline = StringUtil.snakeToCamel(row.pipeline);
 		row.status = row.manual_run_count > 0 ? runStatus.MANUAL_FAIL : row.status;
+		row['isOperational'] = isOperational && (stage_source || '').startsWith('%%');
+		row['sourceStorage'] = row['isOperational'] ? stage_source : null;
 
 		return row;
 	}

@@ -300,9 +300,10 @@ class Workspace:
         operation_ppline = DataFlowService.get_data_flow(files_path.rsplit('/',2)[-2])
 
         for oper_row in operation_ppline['result']:
+            if not(pipeline_schedules): continue
             ppline_name = oper_row[0]
             result[f'{ppline_name}'] = { '%operation%': '' }
-            sched_settings = pipeline_schedules['data'].get(ppline_name)
+            sched_settings = pipeline_schedules.get('data', {}).get(ppline_name)
             if(sched_settings):
                 result[f'{ppline_name}']['_e2e_schedule'] = {
                     'is_scheduled_paused': sched_settings.get('is_paused'),
@@ -669,14 +670,19 @@ class Workspace:
         return None
 
 
-    def handle_pipeline_schedule(payload, namespace, ppline_name):
+    def handle_pipeline_schedule(payload, namespace, ppline_name, polling = False):
         
         import json
         from services.workspace.Workspace import _run_async
 
         settings = payload['settings']
-        _type, periodicity, time = settings['type'], settings['periodicity'], settings['time']
-        # socket_id = payload['socket_id']
+
+        if settings.get('type') == 'bucket-hook':
+            Workspace.handle_hook_listener_sched(settings.get('bucketUrl'), namespace, ppline_name, polling)
+            Workspace.create_ppline_schedule(ppline_name, json.dumps(settings), namespace, 'FolderListen', None, None)
+            return
+
+        _type, periodicity, time = settings['type'], settings['periodicity'], settings.get('time')
 
         if ((_type not in ['min','hour']) and periodicity != 'daily')\
             and not(settings['operational'] == True and settings['type'] == 'sec'):
@@ -757,6 +763,11 @@ class Workspace:
             return {'error': True, 'type': 'DATABASE_ERROR', 'message': f"Database error: {str(err)}"}
         except Exception as err:
             return {'error': True, 'type': 'UNEXPECTED_ERROR', 'message': f"Unexpected error: {str(err)}"}
+
+    
+    def handle_hook_listener_sched(folder_path, namespace, pipeline, polling = False):
+        from utils.pipeline.ListenFolderHandler import start_watch_for_pipeline
+        start_watch_for_pipeline(folder_path, namespace, pipeline, polling=polling)
 
 
     @staticmethod
@@ -884,7 +895,14 @@ class Workspace:
 
 
     @staticmethod
-    def schedule_pipeline_job(namespace = None, ppline=None, immediate=False, exec_id=None, user=None):
+    def schedule_pipeline_job(
+        namespace = None, 
+        ppline=None, 
+        immediate=False, 
+        exec_id=None, 
+        user=None,
+        source_storage=None
+    ):
         from utils.app_util import is_main_instance
         if not(is_main_instance()): return
         
@@ -901,9 +919,10 @@ class Workspace:
         if len(list(schedules.items())) >= 0 and immediate:
             logging.info(f'Manual Run - In the schedule Job With {len(list(schedules.items()))} and {immediate}')
             file_path = f'{namespace}/{ppline}'
-            _run_async(DltPipeline.run_pipeline_job_sync, file_path, namespace, exec_id=exec_id, user=user)
+            _run_async(DltPipeline.run_pipeline_job_sync, file_path, namespace, exec_id=exec_id, user=user,source_storage=source_storage)
             
         else:
+            from node_mapper.SourceMapper import SourceMapper
             for ppline_name, sched in schedules.items():
                 is_paused = sched.get('is_paused')
                 ppline_name = ppline_name.split('^')[0]
@@ -916,8 +935,13 @@ class Workspace:
                 file_path = f'{_namespace}/{ppline_name}'
                 tag_name = f'{_namespace}_{ppline_name}_{str(time).replace(':','')}'
                 
-                if(json.loads(sched.get('schedule_settings', {})).get('operational') == True): 
-                    from node_mapper.SourceMapper import SourceMapper
+                settings = json.loads(sched.get('schedule_settings', {}))
+                if(settings.get('operational') == True and settings.get('bucketUrl')):
+                    # Only executes this flow in case it's folder listening
+                    if(settings.get('type')):
+                        Workspace.handle_hook_listener_sched(settings.get('bucketUrl'), _namespace, ppline_name, settings.get('polling'))
+                        continue
+                    
                     file_path = f'{SourceMapper.operational}/{file_path}'
 
                 if periodicity == 'daily':
@@ -930,6 +954,7 @@ class Workspace:
                         if(_type == 'hour'):
                             schedule.every(time).hours.do(_run_async, DltPipeline.run_pipeline_job_sync, file_path, _namespace, sched_time=time).tag(tag_name)
                         if(_type == 'sec'):
+                            file_path = f'{SourceMapper.operational}/{file_path}'
                             schedule.every(int(time)).seconds.do(_run_async, DltPipeline.run_pipeline_job_sync, file_path, namespace, sched_time=time).tag(tag_name)
 
                         logging.info(f'Schedule a job for {file_path} to happen {periodicity} {time} {_type}')

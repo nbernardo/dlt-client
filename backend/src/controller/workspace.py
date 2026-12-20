@@ -474,26 +474,33 @@ def create_seret(namespace):
     payload = request.get_json()
 
     try:
+        if(not(payload.get('connectionName'))):
+            return { 'error': True, 'result': 'Please provide the connection name' }
         
         secrets_only = False
         secret_type = ''
+        secret_config = payload['secConfig'] or {}
 
         if payload['apiSettings'] != None:
             path = payload['connectionName']
-            del payload['dbConfig']
+            del payload['secConfig']
         else:
-            path = payload['dbConfig']['connectionName']
-            if 'secretsOnly' in payload['dbConfig']:
+            path = payload.get('secConfig',{}).get('connectionName') or payload.get('connectionName')
+            if 'secretsOnly' in payload['secConfig']:
                 secrets_only = True
             else:
                 secret_type = 'db'
-                
+            
         sec_management: SecretManager = SecretManager.set_namespace(namespace, secret_type)
 
         if(sec_management == None):
             return { 'error': True, 'result': 'Was not able to connect to secret vault.' }
 
-        if(secret_type == 'db'):
+        is_remote_srv = ('url' in secret_config and 'usr' in secret_config)
+        if is_remote_srv:
+            sec_management.create_remote_access_secret(namespace, secret_config, f'_RMOT - {path}')
+            ...
+        elif(secret_type == 'db'):
             sec_management.create_db_secret(namespace, payload, path)
         else:
             pre_path = f'main/api' if secrets_only == False else f'main/db'
@@ -576,26 +583,36 @@ def get_ssl_dn(host, port):
 
 @workspace.route('/workspace/connection/<exists_conn>/test', methods=['POST'])
 @workspace.route('/workspace/connection/test', methods=['POST'])
-def test_sql_db_connections(exists_conn = None):
+def test_server_connections(exists_conn = None):
 
     payload = request.get_json()
-    config = payload['dbConfig']
+    config = payload.get('dbConfig')
+    s = payload.get('remoteServer')
 
-    if(exists_conn == None):
+    if(exists_conn == None and not(s) and config):
         if('val1-db' in payload['env']):
             config['password'] = payload['env']['val1-db']
 
         if('key1-secret' in payload['env']):
             config['password'] = payload['env']['key1-secret']
-    
-    # To handle edge case of retesting existing 
-    # connection/secret that is not Oracle type
-    if 'dbConnectionParams' not in config:
-        config['dbConnectionParams'] = ''
 
-    dbengine = str(config['plugin_name']).split('-')[0]
+    if s:
+        from services.remote_access.RemoteAccessService import RemoteAccessService
+        srv_details = { 'host': s.get('url'),  'usr': s.get('usr'), 'pwd': s.get('pdw') }
+        settings = { 'isTest': True, 'secret': srv_details }
 
-    result = SQLDatabase.test_sql_connection(dbengine, config)
+        result = RemoteAccessService().scp_process(settings)
+        return result
+
+    else:   
+        if config: 
+            # To handle edge case of retesting existing 
+            # connection/secret that is not Oracle type
+            if 'dbConnectionParams' not in config:
+                config['dbConnectionParams'] = ''
+
+            dbengine = str(config['plugin_name']).split('-')[0]
+            result = SQLDatabase.test_sql_connection(dbengine, config)
     
     return result
 

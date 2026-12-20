@@ -431,6 +431,31 @@ function enableTestBtn(btn, obj, result){
 export function handleOnInitOnchange(obj){
 
 	obj.dbEngine.onChange(dbEngine => {
+
+        const secretName = document.querySelector('.before-secrets').nextElementSibling;
+        const secretVal = secretName.nextElementSibling;
+        
+        const dbInputs = document.querySelectorAll('.no-remote-config input, .no-remote-config select');
+        const remotConfigInputs = document.querySelectorAll('.remote-config input, .remote-config select');
+        const remotConfigGroup = document.querySelectorAll('.remote-config');
+        const dbGroup = document.querySelectorAll('.no-remote-config');
+
+        if(dbEngine == 'remote-access'){
+            dbInputs.forEach(inpt => { inpt.removeAttribute('required'); inpt.removeAttribute('(required)'); });
+            [secretName, secretVal].forEach(el => el.querySelector('input').removeAttribute('required'));
+            
+            remotConfigInputs.forEach(inpt => inpt.setAttribute('required', true));
+            [...dbGroup, secretName, secretVal].forEach(el => { el.style.display = 'none' });
+            remotConfigGroup.forEach(el => { el.style.display = '' });
+        }else{
+            dbInputs.forEach(inpt => inpt.setAttribute('required', true));
+            [secretName, secretVal].forEach(el => el.querySelector('input').setAttribute('required', true));
+
+            remotConfigInputs.forEach(inpt => { inpt.removeAttribute('required'); inpt.removeAttribute('(required)'); });
+            [...dbGroup, secretName, secretVal].forEach(el => { el.style.display = '' });
+            remotConfigGroup.forEach(el => { el.style.display = 'none' });
+        }
+
 		if(dbEngine == 'oracle-database-plugin')
 			return obj.showServiceNameLbl = true;
 		obj.showServiceNameLbl = false;
@@ -468,10 +493,12 @@ export function handleOnInitOnchange(obj){
 export async function testConnection(obj, secretType, isDbConnEditing){
 
     if(secretType == 1){
-        const btn = disableTestBtn(obj);
-		const result = obj.dataBaseSettingType == 2 
+        const [btn, r, c] = [disableTestBtn(obj), obj.dbEngine.value === 'remote-access', obj.getSecConfig];
+		const result = obj.dataBaseSettingType == 2
 			? await WorkspaceService.testConnectWithKVSecret(obj)
-			: await WorkspaceService.testDbConnection({ env: obj.getDynamicFields(), dbConfig: obj.getDBConfig() }, obj.isDbConnEditing);
+			: await WorkspaceService.testDbConnection(
+                { env: obj.getDynamicFields(), dbConfig: !r && c(), remoteServer: r && c() }, obj.isDbConnEditing, r
+            );
         enableTestBtn(btn, obj, result);
     }
     
@@ -532,8 +559,9 @@ export function changeType(obj, connectionType = null, groupType = 'regular'){
 	obj.showAddSecrete = true;
 	if(connectionType == 1){
 		if(!obj.isDbFirstCall) {
-			obj.addSecreteGroup(true);
-			obj.isDbFirstCall = true;
+			obj.addSecreteGroup(true); 
+            obj.isDbFirstCall = true;
+            document.querySelector('.db-connection-name').setAttribute('required', true);
 		}
 		document.querySelectorAll('.catalog-form-db-fields input:not(.no-required), .catalog-form-db-fields select').forEach(inpt => inpt.setAttribute('required', true));
 		document.querySelectorAll('.catalog-form-secret-group input').forEach(inpt => {
@@ -542,9 +570,9 @@ export function changeType(obj, connectionType = null, groupType = 'regular'){
 		});
 		obj.showTestConnection = true;
 	}else{
+        document.querySelector('.db-connection-name').removeAttribute('required');
 		document.querySelectorAll('.catalog-form-db-fields input, .catalog-form-db-fields select').forEach(inpt => {
-			inpt.removeAttribute('required');
-			inpt.removeAttribute('(required)');
+			inpt.removeAttribute('required'); inpt.removeAttribute('(required)');
 		});
 
         // Make all inputs no required to assign accordingly right after

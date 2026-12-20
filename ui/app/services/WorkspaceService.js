@@ -23,6 +23,7 @@ import { IsObject } from "../components/node-types/transform/util.js";
 import { SourceMapper } from "../components/node-types/source-map/SourceMapper.js";
 import { FileOutput } from "../components/node-types/file-output/FileOutput.js";
 import { TimerNode } from "../components/node-types/timer/TimerNode.js";
+import { FormatConvertion } from "../components/node-types/transform/format-convertion/FormatConvertion.js";
 
 export class ObjectDataTypes {
     typeName;
@@ -82,6 +83,7 @@ export class WorkspaceService extends BaseService {
         },
         { groupType: 'TransformationGroup', icon: 'fas fa-cogs', label: 'Transformation', typeName: Transformation.name },
         { groupType: 'TransformationGroup', imgIcon: 'app/assets/imgs/py.svg',  label: 'Code Transformation',  typeName: 'none',  disable: 'yes' },
+        { groupType: 'TransformationGroup', imgIcon: 'app/assets/imgs/transform.png',  label: 'Format convertion',  typeName: FormatConvertion.name },
         //Group of nodes concerning Destination types
         { 
             isNodeGroup: 'yes' ,imgIcon: 'app/assets/imgs/output_.png', label: 'Outputs/Destinations', 
@@ -378,14 +380,14 @@ export class WorkspaceService extends BaseService {
         AppTemplate.toast.error(result.result);
     }
 
-    static async testDbConnection(secret, existing) {
+    static async testDbConnection(secret, existing, isRemoteCon) {
 
         const url = existing ? '/workspace/connection/exists/test' : '/workspace/connection/test';
-        const response = await $still.HTTPClient.post(url, JSON.stringify({ ...secret }), HTTPHeaders.JSON);
+        const response = await $still.HTTPClient.post(url, JSON.stringify({ ...secret, isRemoteCon }), HTTPHeaders.JSON);
         const result = await response.json();
         
         if (response.ok && !result.error){
-            AppTemplate.toast.success('DB Connection was successful');
+            AppTemplate.toast.success(isRemoteCon ? result.result : 'DB Connection was successful');
             return true;
         }
         AppTemplate.toast.error(result.result);

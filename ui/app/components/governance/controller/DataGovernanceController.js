@@ -1,8 +1,10 @@
 import { BaseController } from "../../../../@still/component/super/service/BaseController.js";
 import { StillAppSetup } from "../../../../config/app-setup.js";
 import { AppTemplate } from "../../../../config/app-template.js";
+import { WorkSpaceController } from "../../../controller/WorkSpaceController.js";
 import { UserService } from "../../../services/UserService.js";
 import { switchActiveTab } from "../../../util/tabs.js";
+import { SourceMapper } from "../../node-types/source-map/SourceMapper.js";
 import { GovernanceMainComponent } from "../GovernanceMainComponent.js";
 import { CustomMappingController } from "./CustomMappingController.js";
 
@@ -47,19 +49,22 @@ export class DataGovernanceController extends BaseController {
         if (t === 'users-perms') {
             (async () => await this.renderUsersAndPermissionsTab())();
         } else if (t === 'rbac') {
-            (async () => {
-                await this.renderUsersAndPermissionsTab();
-                this.renderRbac();
-            })();
+            (async () => { await this.renderUsersAndPermissionsTab(); this.renderRbac(); })();
         } else if (t === 'custom-data-config') {
             if(!this.customMappingController){
                 this.customMappingController = new CustomMappingController();
                 this.customMappingController.obj = this.obj;
                 this.obj.mappingController = this.customMappingController;
             }
+            WorkSpaceController.instance().showLeftMenuDtMapping();
+            (async() => 
+                WorkSpaceController.instance().setLeftMenuDtMappings(await new SourceMapper().getTemplates())
+            )();
             this.customMappingController.init();
-        } else 
+        } else {
             this.renderDict();
+            WorkSpaceController.instance().showLeftMenuDtMapping(false);
+        }
     }
 
     setView(v, btn) {
@@ -681,9 +686,10 @@ export class DataGovernanceController extends BaseController {
 
     permissionRendered = false;
     async renderUsersAndPermissionsTab() {
+        WorkSpaceController.instance().showLeftMenuDtMapping(false);
         //if(this.permissionRendered === false){
             const usersList = await this.userService().getUsersList();
-            this.users = usersList.users.map(r => {
+            this.users = (usersList.users || []).map(r => {
                 const roles = [], permissions = [];
                 for(const perms of r.permissions)
                     perms.includes(':') ? roles.push(perms) : permissions.push(perms);

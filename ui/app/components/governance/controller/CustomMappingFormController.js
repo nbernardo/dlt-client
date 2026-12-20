@@ -223,8 +223,9 @@ export class CustomMappingFormController extends BaseController {
   }
 
   /** The "loop" checkbox of a tag (an empty cell when the tag can't be wrapped, to keep the grid aligned) */
-  buildLoopControl(key, path, loop) {
+  buildLoopControl(key, path, loop, noLoop) {
     const cell = el('label', 'cmv-loop');
+    if(noLoop) return cell;
     let parentPath;
     if (loop) parentPath = loop.parentPath;
     else if (this.canWrap(path)) parentPath = path.slice(0, -1);
@@ -278,7 +279,7 @@ export class CustomMappingFormController extends BaseController {
     input.value = (value === null || value === undefined || typeof value === 'object') ? '' : String(value);
     this.markMapped(input);
 
-    row.append(label, input, this.buildLoopControl(key, path, loop));
+    row.append(label, input, this.buildLoopControl(key, path, loop, true));
     return row;
   }
 

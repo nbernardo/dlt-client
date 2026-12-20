@@ -1,6 +1,8 @@
+import { AppTemplate } from "../../../../config/app-template.js";
 import { WorkSpaceController } from "../../../controller/WorkSpaceController.js";
 import { UserService } from "../../../services/UserService.js";
 import { WorkspaceService } from "../../../services/WorkspaceService.js";
+import { Workspace } from "../../workspace/Workspace.js";
 import { AbstractNode } from "../abstract/AbstractNode.js";
 import { NodeTypeInterface } from "../mixin/NodeTypeInterface.js";
 import { InputConnectionType } from "../types/InputConnectionType.js";
@@ -32,6 +34,9 @@ export class InputAPI extends AbstractNode {
 	/** @Prop */ aiGenerated;
 	/** @Prop */ isImport;
 	/** @Prop */ importData = null;
+	/** @Prop */ currentHookValue = null;
+
+	/** @type { Workspace } */ $parent;
 
 	async stOnRender(data){
 		const { nodeId, aiGenerated } = data;
@@ -50,7 +55,7 @@ export class InputAPI extends AbstractNode {
 	async stAfterInit(){
 
 		this.selectedSecret.onChange(value => {
-			if(value.trim() === '') return;
+			if(value && (value || '').trim() === '') return;
 			const selectedSecret = this.secretsList.value.find(obj => obj.name === value);
 			
 			WorkSpaceController.getNode(this.nodeId).data['connectionName'] = value;
@@ -68,19 +73,16 @@ export class InputAPI extends AbstractNode {
 			const others = document.querySelector(`.${this.cmpInternalId}`).querySelectorAll(`.${otherInputs} input, .${otherInputs} select`);
 
 			if(val === 'Hook'){
-				const hasHook = ['',null,undefined].includes(this.hookEndpoint.value)
-				if(hasHook){
+				if(this.currentHookValue == null){
 					const hookValue = await WorkspaceService.getHookEndpoint();
-					this.hookEndpoint = hookValue ? ` /${hookValue}` : null;
+					this.currentHookValue = hookValue ? ` /${await UserService.getNamespace()}/${hookValue}` : null;
+					this.hookEndpoint = this.currentHookValue;
 				}
-				// Only set the hook endpoint in case the value is valid
-				if(!hasHook)
-					WorkSpaceController.getNode(this.nodeId).data['hookEndpoint'] = val;
-
 			}else if(val === 'Regular'){
 				if(['',null,undefined].includes(this.secretsList.value)) 
 					this.secretsList = await WorkspaceService.listSecrets(2);
 				delete WorkSpaceController.getNode(this.nodeId).data['hookEndpoint'];
+				this.currentHookValue = null;
 			}
 			this.showLoading = false;
 
@@ -93,7 +95,16 @@ export class InputAPI extends AbstractNode {
 		if(this.aiGenerated && this.importData.connectionName) this.selectedSecret = this.importData.connectionName;
 
 		if(this.importData?.isImport){	
-			this.notifyReadiness();		
+			this.notifyReadiness();
+
+			if(this.importData?.hookEndpoint && this.importData?.hookEndpoint !== ''){
+				this.apiType = 'Hook';
+				this.selectedApiType = 'Hook';
+				const { pass = '', user = '' } = this.importData?.creds;
+				this.hookEndpoint = this.importData.hookEndpoint;
+				this.hookUserName = user, this.hookPassword = pass
+			}
+
 			this.host = this.importData.baseUrl;
 			this.selectedSecret = this.importData.connectionName;
 			const selectedSecret = this.secretsList.value.find(obj => obj.name === this.selectedSecret.value);
@@ -112,5 +123,17 @@ export class InputAPI extends AbstractNode {
 	onInputConnection({ type, data }){
 		InputAPI.handleInputConnection(this, data, type);
 	}
+
+	onSubmitPreRun(){
+		WorkSpaceController.getNode(this.nodeId).data['creds'] = { 
+			user: this.hookUserName.value, pass: this.hookPassword.value
+		},
+		WorkSpaceController.getNode(this.nodeId).data['hookEndpoint'] = this.currentHookValue;
+	}
+	
+	copyUrl() { 
+		this.$parent.controller.copyToClipboard(this.currentHookValue);
+		AppTemplate.toast.success('Hook endpoint "'+this.currentHookValue+'" copied to clipboard');
+	 }
 
 }

@@ -5,7 +5,7 @@ db_connection = None
 
 db_config = {
     "host": env('MYSQLDBSRV'),
-    "port": 3306,
+    "port": env('MYSQLDBPORT',3306),
     "user": env('MYSQLDBUSR'),
     "password": env('MYSQLDBPWD'),
     "database": 'e2eadmin'

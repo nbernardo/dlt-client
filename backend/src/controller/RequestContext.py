@@ -2,6 +2,12 @@ from flask_socketio import SocketIO, emit, Namespace
 from datetime import datetime
 from utils.FileVersionManager import FileVersionManager
 from os import getenv as env
+from internationalization.email import labels
+from os import getenv as env
+from utils.metastore.PipelineCheckpoint import PipelineCheckpoint
+from utils.pipeline.Enums import Checkpoint
+
+intl = labels[env('APP_LANG')]
 
 if env('ALLOW_ORIGINS_DOCKER'):
     origins = env('ALLOW_ORIGINS_DOCKER')
@@ -82,7 +88,8 @@ class RequestContext:
         self.has_cloud_bucket_auth = None
         self.pipeline_metadata: PipelineMetadata = PipelineMetadata()
         self.operational_metadata: OperationalPipelineMetadata = OperationalPipelineMetadata()
-
+        self.transaction_trace: dict = {}
+        self.start_time = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ')
 
     def get_time(self):
         dt = datetime.now()
@@ -216,6 +223,53 @@ class RequestContext:
             'dataset_name': self.pipeline_metadata.dest_dw_name,
             'db_src_name': self.pipeline_metadata.db_src_name
         }
+    
+
+    def handle_operational_init_checkpoint(self, updt_time = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ')):
+
+        pipeline = self.pipeline_name
+        params = { 
+            'start_time': self.start_time, 
+            'updt_time': updt_time,
+            'namespace': self.transaction_namespace,
+            'status': Checkpoint.OPER_INIT,
+            'exec_id': self.pipeline_execution_id,
+            'storage_path': 'operational',
+        }
+        PipelineCheckpoint.persist(pipeline, params=params, namespace=self.transaction_namespace, stage_source=None)
+    
+
+    def handle_operational_completion_checkpoint(
+            self, 
+            end_date = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ'),
+
+            ):
+
+        pipeline = self.pipeline_name
+        output_file = self.operational_metadata.output_file
+        params = { 
+            'start_time': self.start_time, 
+            'end_time': end_date, 
+            'cp_status': Checkpoint.OPER_COMPLET,
+            'exec_id': self.pipeline_execution_id,
+            'stage_source': f'%%{output_file}%%' if output_file else ''
+        }
+        PipelineCheckpoint.update(pipeline, params=params)
+
+        
+    def handle_operational_fail_checkpoint(self, end_date = datetime.now().strftime('%Y-%m-%dT%H:%M:%S.%fZ')):
+
+        pipeline = self.pipeline_name
+        output_file = self.operational_metadata.output_file
+        params = { 
+            'start_time': self.start_time, 
+            'end_time': end_date, 
+            'cp_status': Checkpoint.FAILED,
+            'exec_id': self.pipeline_execution_id,
+            'stage_source': f'%%{output_file}%%' if output_file else ''
+        }
+        PipelineCheckpoint.update(pipeline, params=params)
+
         
 
     
@@ -249,11 +303,25 @@ class PipelineMetadata:
 import logging
 class OperationalPipelineMetadata:
 
+    HOOK_TYPE = 'Hook'
+    OP = '%e2e_operational%'
+
     def __init__(self):
         self.output_file = None
+        self.input_file = None
         self.step_error = {}
+        self.step_traces = {}
         self.dest_auth_usr = None
         self.dest_auth_pwd = None
         self.timer = {}
         self.logger: logging.Logger = None
-        self.transaction = None
+        self.transaction = None # Used to indicate that the pipeline is running, not being created
+        self.source_type = None
+        self.data_type = None
+        self.last_run = None
+        self.success_msg = None
+
+    
+    def is_rerun(self):
+        output_file = (self.output_file or '')
+        return output_file.startswith('%%') and output_file.endswith('%%')

@@ -135,35 +135,35 @@ export class Header extends ViewComponent {
 		this.scheduledPipelinesCount = scheduledPipelinesInitList?.length || 0;
 	}
 
-	async getInitData(){
+    async getInitData(){
 
-		const namespaceInitData = await WorkspaceService.getPipelineInitialData();
-		
-		this.$parent.extentionWarning = !namespaceInitData.is_lancedb_on_duckdb;		
-		this.$parent.extentionWarning = !namespaceInitData.is_lancedb_on_duckdb;		
-		this.workspaceService.aiAgentNamespaceDetails = namespaceInitData.ai_agent_namespace_details;
-		this.workspaceService.schedulePipelinesStore = Object.values(namespaceInitData.schedules.data);
-		const scheduleList = []
-		for(const s of (this.workspaceService.schedulePipelinesStore.value || [])){
-			if(s.schedule_settings !== null)
-				scheduleList.push({ pipelineLbl: JSON.parse(s.schedule_settings).ppline_label, ...s, lastRun: s.last_run == null ? 'None' : s.last_run })
-		}
-		this.scheduledPipelines = scheduleList;
-		this.scheduledPipelinesCount = this.workspaceService.schedulePipelinesStore.value.length;
-		this.workspaceService.totalPipelines = namespaceInitData.total_pipelines;
-				
-		(namespaceInitData.run_history || []).forEach(ppline => {
-			this.failedPipelines.add(ppline.id);
-		});
-		
-		this.pipelinesErrorCount = namespaceInitData.run_history?.length || 0;
+        const namespaceInitData = (await WorkspaceService.getPipelineInitialData()) || {};
+        
+        this.$parent.extentionWarning = !namespaceInitData.is_lancedb_on_duckdb;        
+        this.$parent.extentionWarning = !namespaceInitData.is_lancedb_on_duckdb;        
+        this.workspaceService.aiAgentNamespaceDetails = namespaceInitData.ai_agent_namespace_details;
+        this.workspaceService.schedulePipelinesStore = Object.values(namespaceInitData?.schedules?.data || {});
+        const scheduleList = []
+        for(const s of (this.workspaceService.schedulePipelinesStore.value || [])){
+            if(s.schedule_settings !== null)
+                scheduleList.push({ pipelineLbl: JSON.parse(s.schedule_settings).ppline_label, ...s, lastRun: s.last_run == null ? 'None' : s.last_run })
+        }
+        this.scheduledPipelines = scheduleList;
+        this.scheduledPipelinesCount = this.workspaceService.schedulePipelinesStore.value.length;
+        this.workspaceService.totalPipelines = namespaceInitData.total_pipelines;
+                
+        (namespaceInitData.run_history || []).forEach(ppline => {
+            this.failedPipelines.add(ppline.id);
+        });
+        
+        this.pipelinesErrorCount = namespaceInitData.run_history?.length || 0;
 
-		if(this.pipelinesErrorCount.value > 0){
-			//document.querySelector('.ppline-runs-error-badge-icon').style.color = 'red';
-			document.querySelector('.ppline-runs-error-badge-icon-count').classList.add('run-fails-signal');
-		}
+        if(this.pipelinesErrorCount.value > 0){
+            //document.querySelector('.ppline-runs-error-badge-icon').style.color = 'red';
+            document.querySelector('.ppline-runs-error-badge-icon-count').classList.add('run-fails-signal');
+        }
 
-	}
+    }
 
 	navigateTo = (routeName) => {
 		if(routeName == Router.getCurrentViewName()) return
