@@ -49,7 +49,10 @@ export class FileOutput extends AbstractNode {
 	async stAfterInit(){
 		this.loadeSecrects['db'] = await WorkspaceService.listSecrets(1);
 		this.loadeSecrects['api'] = await WorkspaceService.listSecrets(2);
-		this.secretsList = this.loadeSecrects['api'];
+		if('Remote Copy' == this.importData?.selectedOutputType)
+			this.secretsList = this.loadeSecrects['db'];
+		else
+			this.secretsList = this.loadeSecrects['api'];
 		this.showLoading = false;
 
 		this.selectedSecret.onChange(val => {

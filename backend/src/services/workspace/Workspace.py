@@ -168,7 +168,7 @@ class Workspace:
     def list_duckdb_dest_pipelines(files_path, user, ppelines, pipeline_schedules: dict = {}):
 
         if(not os.path.exists(files_path)):
-            return {'no_data': True }
+            return {'no_data': False if len((ppelines or {}).keys()) > 0 else True }
         
         skip_tables = ['_dlt_loads','_dlt_pipeline_state','_dlt_pipeline_state','_dlt_version']
 
@@ -313,6 +313,8 @@ class Workspace:
 
         [namespace, fields] = [(__namespace or '').replace('-','_'), []]
         if(not os.path.exists(files_path)): 
+            if len(result.keys()) > 0:
+                return result
             return { **result, 'db_path': files_path } if len(result.keys()) > 0 else {}
 
         result = { **result, 'db_path': files_path }     

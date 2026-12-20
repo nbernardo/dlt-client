@@ -66,6 +66,7 @@ class SourceMapper(TemplateNodeType):
                     query = str(query).replace(':last_run_datetime', f' NULL ' if not(last_run) else f"'{last_run}'")
                     last_run = None
 
+                query = str(query).replace(':last_run_datetime', ' NULL ')
                 query_result = SQLDBSource.query_sql_database(query, data['namespace'], result['result'][0][2])
                 handle_pipeline_log(f'Data source records fetch ran', logger, False, display=True)
 

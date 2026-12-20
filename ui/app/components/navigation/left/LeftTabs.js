@@ -122,6 +122,7 @@ export class LeftTabs extends ViewComponent {
 		}
 		
 		for(const [_file, tables] of Object.entries(response)){
+			if(_file === 'no_data') continue;
 			let isScheduledOnly = '_e2e_schedule' in (tables || {}), isOperation = false;
 			const data = Object.values(isScheduledOnly ? {} : tables);
 			const dbfile = _file.replace('.duckdb',''), flag = data[0]?.flag, 
