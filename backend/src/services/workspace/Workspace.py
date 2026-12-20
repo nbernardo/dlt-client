@@ -300,6 +300,7 @@ class Workspace:
         operation_ppline = DataFlowService.get_data_flow(files_path.rsplit('/',2)[-2])
 
         for oper_row in operation_ppline['result']:
+            if not(pipeline_schedules): continue
             ppline_name = oper_row[0]
             result[f'{ppline_name}'] = { '%operation%': '' }
             sched_settings = pipeline_schedules.get('data', {}).get(ppline_name)
